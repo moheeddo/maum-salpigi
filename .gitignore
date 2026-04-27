@@ -58,6 +58,12 @@ backups/
 *.xlsx
 *.xls
 
+# 압축 파일 (의도치 않은 데이터 묶음 방지)
+*.zip
+*.tar
+*.tar.gz
+*.7z
+
 # 로컬 메모/스크래치
 *.local.md
 notes/
