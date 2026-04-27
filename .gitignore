@@ -41,3 +41,30 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .env*.local
+
+# ─── 학생 개인정보 보호 ───
+# DB 백업·내보내기 결과 (학생 이름·응답 포함됨)
+masum-*.json
+*-export.json
+*.export.json
+exports/
+backups/
+
+# PIN 카드·학생 카르테 PDF 출력물
+*.pdf
+
+# CSV·Excel 명단 파일
+*.csv
+*.xlsx
+*.xls
+
+# 로컬 메모/스크래치
+*.local.md
+notes/
+scratch/
+
+# OS·에디터 노이즈
+.idea/
+.vscode/
+*.swp
+*~
