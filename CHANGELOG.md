@@ -9,3 +9,5 @@
 - Phase 1~5 전 단계 구현
 - AI 분석 (SEL·NVC) + 교우관계 그래프 + 인사이트
 - Vercel + Neon Postgres + AI Gateway 인프라
+
+<!-- auto-deploy webhook trigger test -->
