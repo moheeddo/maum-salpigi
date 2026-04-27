@@ -37,5 +37,5 @@
 - **대상**: 본인 학급 학생 약 25-30명
 - **개발자/AI 협업**: Claude (Anthropic Opus 4.7) 기반 페어 프로그래밍
 - **저장소**: `/Users/dohan/aisangdam`
-- **프로덕션**: https://masum-salpigi.vercel.app
-- **Vercel 프로젝트**: `moheeddos-projects/masum-salpigi`
+- **프로덕션**: https://maum-salpigi.vercel.app
+- **Vercel 프로젝트**: `moheeddos-projects/maum-salpigi`
