@@ -193,16 +193,16 @@ export default async function DashboardPage() {
               </Link>
             }
           />
-          <div className="grid gap-4 md:grid-cols-[1fr_1.2fr]">
-            <GlassCard className="p-5">
+          <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+            <GlassCard className="p-4 sm:p-5">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="font-display text-base text-ink">반 평균 SEL</h3>
                 <MetaChip>{classAverage.studentCount}명</MetaChip>
               </div>
-              <SelRadar scores={classAverage.averages} height={200} />
+              <SelRadar scores={classAverage.averages} height={210} />
             </GlassCard>
 
-            <GlassCard className="p-5">
+            <GlassCard className="p-4 sm:p-5">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-display text-base text-ink">키워드 트렌드</h3>
                 {latestMonth && <MetaChip>{latestMonth}</MetaChip>}

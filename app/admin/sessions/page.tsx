@@ -156,11 +156,11 @@ export default async function SessionsPage() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <div className="text-right hidden sm:block">
-                        <p className="text-sm tabular text-ink">
+                    <div className="flex items-center gap-2 sm:gap-3">
+                      <div className="text-right">
+                        <p className="text-xs sm:text-sm tabular text-ink">
                           {stats.submitted}/{totalStudents}
-                          <span className="text-ink-faint ml-1.5 text-xs">
+                          <span className="text-ink-faint ml-1 text-[10px] sm:text-xs">
                             {pct}%
                           </span>
                         </p>

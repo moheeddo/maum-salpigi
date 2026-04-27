@@ -51,7 +51,7 @@ export default async function InsightsPage({
           description="응답에서 언급된 친한·불편한 관계를 시각화"
           right={targetMonth && <MetaChip>{targetMonth}</MetaChip>}
         />
-        <GlassCard className="p-5">
+        <GlassCard className="p-3 sm:p-5">
           <RelationshipGraph data={graph} />
         </GlassCard>
       </section>
@@ -69,7 +69,7 @@ export default async function InsightsPage({
           ) : (
             <SelRadar scores={classAverage.averages} height={280} />
           )}
-          <div className="grid grid-cols-5 gap-1 text-center text-xs pt-3 border-t border-ink/8">
+          <div className="grid grid-cols-5 gap-0.5 sm:gap-1 text-center text-[11px] sm:text-xs pt-3 border-t border-ink/8">
             {[
               { label: "자기인식", v: classAverage.averages.selfAwareness },
               { label: "자기관리", v: classAverage.averages.selfManagement },

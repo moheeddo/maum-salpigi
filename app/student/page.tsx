@@ -4,14 +4,12 @@ import { getStudentSession } from "@/lib/auth/session";
 import { isInitialized } from "@/lib/auth/class";
 import { loginStudent } from "./actions";
 import { GlassCard } from "@/components/glass-card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
+import { PinLoginForm } from "@/components/pin-login-form";
 
 export default async function StudentLoginPage() {
   if (!(await isInitialized())) {
     return (
-      <main className="flex-1 flex items-center justify-center px-6">
+      <main className="flex-1 flex items-center justify-center px-5 sm:px-6">
         <GlassCard className="max-w-md p-8 text-center space-y-3 animate-rise">
           <div className="text-3xl">🌿</div>
           <h1 className="font-display text-2xl text-ink">아직 준비 중이에요</h1>
@@ -28,7 +26,7 @@ export default async function StudentLoginPage() {
   }
 
   return (
-    <main className="flex-1 flex items-center justify-center px-6 py-12">
+    <main className="flex-1 flex items-center justify-center px-5 sm:px-6 py-12">
       <div className="w-full max-w-sm space-y-6 animate-rise">
         <div className="text-center space-y-2">
           <Link
@@ -47,50 +45,34 @@ export default async function StudentLoginPage() {
           </p>
         </div>
 
-        <GlassCard className="p-7">
-          <form action={loginStudent} className="space-y-5">
-            <div className="space-y-2">
-              <Label htmlFor="classNumber" className="text-xs uppercase tracking-wider text-ink-soft">
-                출석번호
-              </Label>
-              <Input
-                id="classNumber"
-                name="classNumber"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={50}
-                required
-                autoFocus
-                className="h-12 text-lg tabular bg-white/60 border-ink/15 focus-visible:bg-white/90"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="pin" className="text-xs uppercase tracking-wider text-ink-soft">
-                4자리 PIN
-              </Label>
-              <Input
-                id="pin"
-                name="pin"
-                type="password"
-                inputMode="numeric"
-                pattern="\d{4}"
-                maxLength={4}
-                minLength={4}
-                autoComplete="off"
-                required
-                className="h-12 text-lg tabular tracking-[0.5em] text-center bg-white/60 border-ink/15 focus-visible:bg-white/90"
-              />
-            </div>
-
-            <Button
-              type="submit"
-              className="w-full h-12 text-base font-medium"
-            >
-              들어가기
-            </Button>
-          </form>
+        <GlassCard className="p-6 sm:p-7">
+          <PinLoginForm
+            action={loginStudent}
+            submitLabel="들어가기"
+            pendingLabel="들어가는 중…"
+            fields={[
+              {
+                name: "classNumber",
+                label: "출석번호",
+                type: "number",
+                inputMode: "numeric",
+                min: 1,
+                max: 50,
+                autoFocus: true,
+                className:
+                  "h-12 text-lg tabular bg-white/60 border-ink/15 focus-visible:bg-white/90 disabled:opacity-60",
+              },
+              {
+                name: "pin",
+                label: "4자리 PIN",
+                pattern: "\\d{4}",
+                minLength: 4,
+                maxLength: 4,
+                className:
+                  "h-12 text-lg tabular tracking-[0.5em] text-center bg-white/60 border-ink/15 focus-visible:bg-white/90 disabled:opacity-60",
+              },
+            ]}
+          />
         </GlassCard>
 
         <p className="text-xs text-center text-ink-faint">

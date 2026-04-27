@@ -114,7 +114,7 @@ export default async function StudentDetailPage({
       }
     >
       {/* 상단: SEL 레이더 + 코칭 노트 */}
-      <section className="grid gap-4 md:grid-cols-[5fr_7fr]">
+      <section className="grid gap-4 lg:grid-cols-[5fr_7fr]">
         <GlassCard className="p-5 space-y-2">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-base text-ink">최근 SEL 5대 역량</h3>

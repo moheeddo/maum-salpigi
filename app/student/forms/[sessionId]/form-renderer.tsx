@@ -92,7 +92,13 @@ export function FormRenderer({
   }, {});
 
   return (
-    <div className="space-y-6 pb-32">
+    <div
+      className="space-y-6"
+      style={{
+        paddingBottom:
+          "calc(7rem + env(safe-area-inset-bottom))",
+      }}
+    >
       <header className="space-y-3">
         <h1 className="font-display text-2xl sm:text-3xl text-ink leading-tight">
           {title}
@@ -139,27 +145,60 @@ export function FormRenderer({
         </GlassCard>
       ))}
 
-      {/* 하단 고정 액션 바 */}
-      <div className="fixed bottom-0 inset-x-0 z-20 px-4 pb-4 pointer-events-none">
+      {/* 하단 고정 액션 바 — 모바일 safe-area 존중 */}
+      <div
+        className="fixed bottom-0 inset-x-0 z-20 px-3 pointer-events-none"
+        style={{
+          paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
+        }}
+      >
         <div className="mx-auto max-w-md pointer-events-auto">
-          <GlassCard className="p-3.5 flex items-center justify-between gap-3">
-            <p className="text-[11px] text-ink-faint leading-tight">
+          <GlassCard className="p-3 flex items-center justify-between gap-2">
+            <p className="text-[11px] text-ink-faint leading-tight flex-shrink min-w-0 truncate">
               {alreadySubmitted
                 ? "✓ 이미 제출됨"
-                : savedAt
-                  ? `저장됨 · ${savedAt.toLocaleTimeString("ko-KR", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}`
-                  : "쓰는 중…"}
+                : submitting
+                  ? "보내는 중…"
+                  : savedAt
+                    ? `저장됨 · ${savedAt.toLocaleTimeString("ko-KR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}`
+                    : "쓰는 중…"}
             </p>
             <Button
               onClick={handleSubmit}
               disabled={alreadySubmitted || submitting}
               size="lg"
-              className="h-11 px-6"
+              className="h-11 px-5 flex-shrink-0"
             >
-              {submitting ? "보내는 중…" : "선생님께 보내기"}
+              {submitting ? (
+                <span className="inline-flex items-center gap-2">
+                  <svg
+                    className="w-4 h-4 animate-spin"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                  >
+                    <circle
+                      cx="12"
+                      cy="12"
+                      r="9"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeOpacity="0.3"
+                    />
+                    <path
+                      d="M21 12a9 9 0 0 0-9-9"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  보내는 중
+                </span>
+              ) : (
+                "선생님께 보내기"
+              )}
             </Button>
           </GlassCard>
         </div>

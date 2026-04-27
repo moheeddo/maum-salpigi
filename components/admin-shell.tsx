@@ -24,11 +24,11 @@ export function AdminShell({
   className = "",
 }: Props) {
   return (
-    <main className="flex-1 px-6 py-8">
-      <div className={`max-w-6xl mx-auto space-y-7 animate-rise ${className}`}>
+    <main className="flex-1 px-4 sm:px-6 py-6 sm:py-8">
+      <div className={`max-w-6xl mx-auto space-y-6 sm:space-y-7 animate-rise ${className}`}>
         <header className="space-y-3">
           {crumbs.length > 0 && (
-            <nav className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-ink-faint">
+            <nav className="flex items-center gap-2 text-[10px] sm:text-xs uppercase tracking-[0.18em] text-ink-faint flex-wrap">
               {crumbs.map((c, i) => (
                 <span key={i} className="flex items-center gap-2">
                   {c.href ? (
@@ -39,7 +39,9 @@ export function AdminShell({
                       {c.label}
                     </Link>
                   ) : (
-                    <span>{c.label}</span>
+                    <span className="truncate max-w-[12ch] sm:max-w-none">
+                      {c.label}
+                    </span>
                   )}
                   {i < crumbs.length - 1 && <span className="opacity-40">/</span>}
                 </span>
@@ -47,16 +49,20 @@ export function AdminShell({
             </nav>
           )}
 
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h1 className="font-display text-3xl sm:text-4xl text-ink leading-tight">
+          <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl sm:text-3xl md:text-4xl text-ink leading-tight break-keep">
                 {title}
               </h1>
               {subtitle && (
-                <p className="text-sm text-ink-soft mt-1.5">{subtitle}</p>
+                <p className="text-xs sm:text-sm text-ink-soft mt-1 sm:mt-1.5">
+                  {subtitle}
+                </p>
               )}
             </div>
-            {actions && <div className="flex gap-2">{actions}</div>}
+            {actions && (
+              <div className="flex gap-2 flex-wrap">{actions}</div>
+            )}
           </div>
         </header>
 

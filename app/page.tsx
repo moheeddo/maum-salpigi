@@ -3,7 +3,7 @@ import { GlassCard } from "@/components/glass-card";
 
 export default function Home() {
   return (
-    <main className="relative flex-1 flex flex-col px-6 py-10 sm:py-14">
+    <main className="relative flex-1 flex flex-col px-5 sm:px-6 py-10 sm:py-14">
       {/* 우상단 작은 선생님 진입 — 아이들이 누를 생각 안 들도록 작게, 모서리에, 회색 톤 */}
       <div className="absolute top-5 right-5 z-10">
         <Link

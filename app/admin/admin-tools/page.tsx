@@ -88,7 +88,7 @@ export default async function AdminToolsPage() {
           description="현재 PIN을 알아야 변경할 수 있어요"
         />
         <GlassCard className="p-6">
-          <form action={changeMasterPin} className="grid gap-4 sm:grid-cols-3">
+          <form action={changeMasterPin} className="grid gap-4 md:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="currentPin" className="text-xs uppercase tracking-wider text-ink-soft">
                 현재 PIN
@@ -156,7 +156,7 @@ export default async function AdminToolsPage() {
             <br />
             마스터 PIN, 학급 정보, 양식(설문 템플릿)은 유지됩니다.
           </p>
-          <form action={resetForNewYear} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+          <form action={resetForNewYear} className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
             <div className="space-y-1.5">
               <Label className="text-xs uppercase tracking-wider text-[oklch(0.45_0.13_25)]">
                 확인 문구 입력
@@ -184,8 +184,7 @@ export default async function AdminToolsPage() {
             </div>
             <Button
               type="submit"
-              className="h-11 self-end bg-coral text-white hover:bg-coral/90"
-              onClick={undefined}
+              className="h-11 self-end bg-coral text-white hover:bg-coral/90 md:col-span-1 col-span-full"
             >
               초기화 실행
             </Button>

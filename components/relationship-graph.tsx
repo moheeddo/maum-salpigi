@@ -71,11 +71,15 @@ export function RelationshipGraph({ data }: Props) {
         </div>
       </div>
 
-      <div className="rounded-2xl bg-white/40 ring-1 ring-ink/5 overflow-hidden">
+      <div className="rounded-2xl bg-white/40 ring-1 ring-ink/5 overflow-x-auto overflow-y-hidden -mx-1 sm:mx-0">
         <svg
           viewBox={`0 0 ${SIZE} ${SIZE}`}
-          className="w-full h-auto"
-          style={{ aspectRatio: "1 / 1" }}
+          className="block h-auto"
+          style={{
+            aspectRatio: "1 / 1",
+            width: "100%",
+            minWidth: "320px",
+          }}
         >
           {/* 엣지 — focus 모드면 관련 엣지만 강조 */}
           {data.edges.map((e, i) => {

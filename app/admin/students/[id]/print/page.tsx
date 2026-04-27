@@ -74,9 +74,9 @@ export default async function StudentPrintPage({
       : [];
 
   return (
-    <main className="min-h-screen bg-white text-ink px-8 py-10 print:p-0">
+    <main className="min-h-screen bg-white text-ink px-4 sm:px-8 py-6 sm:py-10 print:p-0">
       {/* 컨트롤 바 — 인쇄 시 숨김 */}
-      <div className="print:hidden max-w-[720px] mx-auto mb-6 flex items-center justify-between">
+      <div className="print:hidden max-w-[720px] mx-auto mb-6 flex items-end justify-between gap-3 flex-wrap">
         <div>
           <Link
             href={`/admin/students/${student.id}`}
@@ -132,7 +132,7 @@ export default async function StudentPrintPage({
 
         {/* SEL 레이더 */}
         {latest && (
-          <section className="grid grid-cols-[1fr_1.4fr] gap-6 print-keep">
+          <section className="grid sm:grid-cols-[1fr_1.4fr] gap-6 print:grid-cols-[1fr_1.4fr] print-keep">
             <div>
               <h2 className="font-display text-base text-ink mb-2">
                 정서·관계 역량 (SEL)

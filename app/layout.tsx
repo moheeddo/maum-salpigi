@@ -1,10 +1,20 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "마음 살피기 — 4학년 코칭",
   description:
     "선생님과 학생을 잇는 따뜻한 코칭 도구. SEL 기반 정서 이해와 NVC 어조의 코칭 제안.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fbf8f1" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d1322" },
+  ],
 };
 
 export default function RootLayout({
