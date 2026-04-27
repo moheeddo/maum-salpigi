@@ -1,0 +1,200 @@
+import { generateObject } from "ai";
+import { and, desc, eq, ne } from "drizzle-orm";
+import { db, schema } from "@/lib/db/client";
+import type {
+  AnswerMap,
+  InitialQuestions,
+  MonthlyQuestions,
+} from "@/lib/sessions/template";
+import { AnalysisSchema } from "./schemas";
+import { SYSTEM_PROMPT, buildUserPrompt } from "./prompts";
+import { serializeAnswers, pseudonymOf } from "./serialize";
+
+const MODEL_ID = "anthropic/claude-sonnet-4-5";
+
+/**
+ * 응답 1건을 분석한다.
+ * - 이전 분석들(학기초 + 직전 월별 최대 2개)을 컨텍스트로 함께 전달
+ * - 응답에 학생 실명을 보내지 않고 가명으로 보냄
+ * - analyses 테이블에 결과 저장 (이미 있으면 갱신)
+ */
+export async function analyzeResponse(responseId: string): Promise<void> {
+  const [row] = await db
+    .select({
+      response: schema.responses,
+      session: schema.sessions,
+      template: schema.surveyTemplates,
+      student: schema.students,
+    })
+    .from(schema.responses)
+    .innerJoin(
+      schema.sessions,
+      eq(schema.responses.sessionId, schema.sessions.id),
+    )
+    .innerJoin(
+      schema.surveyTemplates,
+      eq(schema.sessions.templateId, schema.surveyTemplates.id),
+    )
+    .innerJoin(
+      schema.students,
+      eq(schema.responses.studentId, schema.students.id),
+    )
+    .where(eq(schema.responses.id, responseId))
+    .limit(1);
+
+  if (!row) throw new Error("응답을 찾을 수 없어요.");
+  if (row.response.isDraft) {
+    // 드래프트는 분석하지 않음
+    return;
+  }
+
+  const pseudonym = pseudonymOf(row.student.id, row.student.classNumber);
+  const questionsAndAnswers = serializeAnswers(
+    row.session.type,
+    row.template.questions as InitialQuestions | MonthlyQuestions,
+    row.response.answers as AnswerMap,
+  );
+
+  // 이전 분석 컨텍스트 — 같은 학생의 다른 응답들
+  let initialContext: string | null = null;
+  let previousAnalyses: string | null = null;
+
+  if (row.session.type === "monthly") {
+    // 학기초 응답 요약 가져오기
+    const [initial] = await db
+      .select({
+        analysis: schema.analyses,
+        session: schema.sessions,
+      })
+      .from(schema.analyses)
+      .innerJoin(
+        schema.responses,
+        eq(schema.analyses.responseId, schema.responses.id),
+      )
+      .innerJoin(
+        schema.sessions,
+        eq(schema.responses.sessionId, schema.sessions.id),
+      )
+      .where(
+        and(
+          eq(schema.responses.studentId, row.student.id),
+          eq(schema.sessions.type, "initial"),
+        ),
+      )
+      .limit(1);
+    if (initial) initialContext = initial.analysis.summary;
+
+    // 직전 월별 분석 최대 2개
+    const prev = await db
+      .select({
+        analysis: schema.analyses,
+        session: schema.sessions,
+      })
+      .from(schema.analyses)
+      .innerJoin(
+        schema.responses,
+        eq(schema.analyses.responseId, schema.responses.id),
+      )
+      .innerJoin(
+        schema.sessions,
+        eq(schema.responses.sessionId, schema.sessions.id),
+      )
+      .where(
+        and(
+          eq(schema.responses.studentId, row.student.id),
+          eq(schema.sessions.type, "monthly"),
+          ne(schema.responses.id, row.response.id),
+        ),
+      )
+      .orderBy(desc(schema.responses.submittedAt))
+      .limit(2);
+
+    if (prev.length > 0) {
+      previousAnalyses = prev
+        .map(
+          (p) =>
+            `[${p.session.monthLabel}] ${p.analysis.summary} (위험도: ${p.analysis.riskLevel})`,
+        )
+        .join("\n");
+    }
+  }
+
+  const userPrompt = buildUserPrompt({
+    pseudonym,
+    surveyType: row.session.type,
+    monthLabel: row.session.monthLabel,
+    questionsAndAnswers,
+    initialContext,
+    previousAnalyses,
+  });
+
+  // generateObject — Vercel AI Gateway가 anthropic/* 형식을 자동 라우팅
+  const { object } = await generateObject({
+    model: MODEL_ID,
+    schema: AnalysisSchema,
+    system: SYSTEM_PROMPT,
+    prompt: userPrompt,
+    temperature: 0.3,
+  });
+
+  // upsert: 이미 분석이 있으면 갱신
+  const existing = await db
+    .select()
+    .from(schema.analyses)
+    .where(eq(schema.analyses.responseId, row.response.id))
+    .limit(1);
+
+  if (existing.length > 0) {
+    await db
+      .update(schema.analyses)
+      .set({
+        summary: object.summary,
+        riskLevel: object.riskLevel,
+        riskReasons: object.riskReasons,
+        selScores: object.selScores,
+        keywords: object.keywords,
+        coachingSuggestion: object.coachingSuggestion,
+        changeFromLast: object.changeFromLast,
+        modelVersion: MODEL_ID,
+      })
+      .where(eq(schema.analyses.responseId, row.response.id));
+  } else {
+    await db.insert(schema.analyses).values({
+      responseId: row.response.id,
+      summary: object.summary,
+      riskLevel: object.riskLevel,
+      riskReasons: object.riskReasons,
+      selScores: object.selScores,
+      keywords: object.keywords,
+      coachingSuggestion: object.coachingSuggestion,
+      changeFromLast: object.changeFromLast,
+      modelVersion: MODEL_ID,
+    });
+  }
+
+  // 교우관계 업데이트 — 기존 관계는 이번 응답 것만 삭제 후 재삽입
+  await db
+    .delete(schema.relationships)
+    .where(eq(schema.relationships.responseId, row.response.id));
+
+  if (object.namedFriends.length > 0 && row.session.monthLabel) {
+    // 학급 내 학생과 이름 매칭
+    const classmates = await db
+      .select()
+      .from(schema.students)
+      .where(eq(schema.students.classId, row.student.classId));
+
+    const nameToId = new Map(classmates.map((s) => [s.name, s.id]));
+
+    await db.insert(schema.relationships).values(
+      object.namedFriends.map((f) => ({
+        fromStudentId: row.student.id,
+        toName: f.name,
+        toStudentId: nameToId.get(f.name) ?? null,
+        sentiment: f.sentiment,
+        monthLabel: row.session.monthLabel!,
+        responseId: row.response.id,
+      })),
+    );
+  }
+}

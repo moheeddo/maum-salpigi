@@ -1,0 +1,28 @@
+{
+  "title": "선생님께만 들려드리는 나의 이야기",
+  "grade": "4학년",
+  "questions": [
+    { "number": 1, "question": "내가 가장 잘하는 것은?" },
+    { "number": 2, "question": "내가 가장 좋아하는 것은?" },
+    { "number": 3, "question": "내가 가장 좋아하는 과목은?" },
+    { "number": 4, "question": "내가 가장 싫어하는 과목은?" },
+    { "number": 5, "question": "내가 현재 다니고 있는 학원은?" },
+    { "number": 6, "question": "나는 보통 (    )시에 일어나고 (    )시에 잡니다." },
+    { "number": 7, "question": "나와 함께 사는 가족은 (    )입니다." },
+    { "number": 8, "question": "집에서 나와 자주 이야기하는 사람은 (    )입니다." },
+    { "number": 9, "question": "우리 가족의 좋은 점은?" },
+    { "number": 10, "question": "우리 가족이 나에게 가장 많이 하는 말은?" },
+    { "number": 11, "question": "요즘 나의 고민은?" },
+    { "number": 12, "question": "나와 친한 친구는?" },
+    { "number": 13, "question": "나의 성격은?" },
+    { "number": 14, "question": "내가 가지고 싶은 것은?" },
+    { "number": 15, "question": "내가 주변 사람들에게 가장 듣고 싶은 말은?" },
+    { "number": 16, "question": "지금까지 가장 좋았던 선생님은? 좋았던 이유는?" },
+    { "number": 17, "question": "나의 4학년 목표는?" },
+    { "number": 18, "question": "내가 가장 존경하는 사람은? 그 이유는?" },
+    { "number": 19, "question": "나는 자유시간에 주로 무엇을 하나요?" },
+    { "number": 20, "question": "내가 속상하고 짜증날 때는?" },
+    { "number": 21, "question": "학교다니면서 제일 재미있고 행복했을 때는?" },
+    { "number": 22, "question": "선생님에게 자신에 대해 하고 싶은 말 또는 부탁하고 싶은 말, 4학년때 하고 싶은 활동 등을 자유롭게 쓰세요." }
+  ]
+}

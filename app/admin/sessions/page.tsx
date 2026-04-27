@@ -1,0 +1,244 @@
+import { redirect } from "next/navigation";
+import { sql, eq } from "drizzle-orm";
+import { getAdminSession } from "@/lib/auth/session";
+import { getClassSingleton } from "@/lib/auth/class";
+import { db, schema } from "@/lib/db/client";
+import {
+  getActiveInitialSession,
+  getActiveMonthlySession,
+  getRecentSessions,
+  currentMonthLabel,
+} from "@/lib/sessions/manage";
+import {
+  openInitialSession,
+  openMonthlySession,
+  closeSession,
+  reopenSession,
+} from "./actions";
+import { AdminShell, SectionHeader, MetaChip } from "@/components/admin-shell";
+import { GlassCard } from "@/components/glass-card";
+import { Button } from "@/components/ui/button";
+
+function formatDate(d: Date | null) {
+  if (!d) return "—";
+  const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
+  return kst.toISOString().slice(0, 16).replace("T", " ");
+}
+
+export default async function SessionsPage() {
+  const session = await getAdminSession();
+  if (!session) redirect("/admin");
+  const klass = await getClassSingleton();
+  if (!klass) redirect("/admin/setup/init");
+
+  const [activeInitial, activeMonthly, recent, totalStudents] = await Promise.all([
+    getActiveInitialSession(klass.id),
+    getActiveMonthlySession(klass.id),
+    getRecentSessions(klass.id),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(schema.students)
+      .where(eq(schema.students.classId, klass.id))
+      .then((r) => r[0]?.count ?? 0),
+  ]);
+
+  const sessionStats = new Map<string, { submitted: number; draft: number }>();
+  if (recent.length > 0) {
+    const stats = await db
+      .select({
+        sessionId: schema.responses.sessionId,
+        submitted: sql<number>`count(*) filter (where ${schema.responses.isDraft} = false)::int`,
+        draft: sql<number>`count(*) filter (where ${schema.responses.isDraft} = true)::int`,
+      })
+      .from(schema.responses)
+      .where(
+        sql`${schema.responses.sessionId} in (${sql.join(
+          recent.map((s) => sql`${s.id}`),
+          sql`, `,
+        )})`,
+      )
+      .groupBy(schema.responses.sessionId);
+    for (const row of stats) {
+      sessionStats.set(row.sessionId, { submitted: row.submitted, draft: row.draft });
+    }
+  }
+
+  const monthLabel = currentMonthLabel();
+
+  return (
+    <AdminShell
+      crumbs={[{ href: "/admin/dashboard", label: "대시보드" }, { label: "세션 관리" }]}
+      title="세션 관리"
+      subtitle="학기초 자기소개와 매월 쪽지상담을 열고 닫습니다"
+    >
+      <section className="grid gap-5 md:grid-cols-2">
+        <SessionCard
+          eyebrow="for semester"
+          icon="📜"
+          title="학기초 자기소개"
+          description={`"선생님께만 들려드리는 나의 이야기" · 22문항`}
+          activeChip={activeInitial ? "열림" : null}
+          openedAt={activeInitial ? formatDate(activeInitial.openedAt) : null}
+          actionForm={
+            activeInitial ? (
+              <form action={closeSession}>
+                <input type="hidden" name="sessionId" value={activeInitial.id} />
+                <Button variant="outline" type="submit" className="w-full bg-white/70">
+                  학기초 폼 닫기
+                </Button>
+              </form>
+            ) : (
+              <form action={openInitialSession}>
+                <Button type="submit" className="w-full">
+                  학기초 폼 열기
+                </Button>
+              </form>
+            )
+          }
+        />
+
+        <SessionCard
+          eyebrow="for monthly"
+          icon="🌙"
+          title="매월 쪽지상담"
+          description="“월 쪽지 상담” · 학교 7 + 가족 3"
+          activeChip={
+            activeMonthly ? `${activeMonthly.monthLabel} 열림` : null
+          }
+          openedAt={activeMonthly ? formatDate(activeMonthly.openedAt) : null}
+          actionForm={
+            activeMonthly ? (
+              <form action={closeSession}>
+                <input type="hidden" name="sessionId" value={activeMonthly.id} />
+                <Button variant="outline" type="submit" className="w-full bg-white/70">
+                  이번 달 세션 닫기
+                </Button>
+              </form>
+            ) : (
+              <form action={openMonthlySession}>
+                <Button type="submit" className="w-full">
+                  {monthLabel} 세션 열기
+                </Button>
+              </form>
+            )
+          }
+        />
+      </section>
+
+      <section>
+        <SectionHeader label="지난 세션" description="응답률 추이를 살펴봐요" />
+        <GlassCard className="p-1 overflow-hidden">
+          {recent.length === 0 ? (
+            <p className="text-sm text-ink-faint text-center py-10">
+              아직 세션 기록이 없어요.
+            </p>
+          ) : (
+            <ul className="divide-y divide-ink/8">
+              {recent.map((s) => {
+                const stats = sessionStats.get(s.id) ?? { submitted: 0, draft: 0 };
+                const pct = totalStudents
+                  ? Math.round((stats.submitted / totalStudents) * 100)
+                  : 0;
+                return (
+                  <li key={s.id} className="px-4 py-3.5 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 grid place-items-center text-lg rounded-xl bg-haze">
+                        {s.type === "initial" ? "📜" : "🌙"}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm text-ink truncate">
+                          {s.type === "initial"
+                            ? "학기초 자기소개"
+                            : `${s.monthLabel} 쪽지상담`}
+                        </p>
+                        <p className="text-[11px] text-ink-faint">
+                          {formatDate(s.openedAt)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="text-right hidden sm:block">
+                        <p className="text-sm tabular text-ink">
+                          {stats.submitted}/{totalStudents}
+                          <span className="text-ink-faint ml-1.5 text-xs">
+                            {pct}%
+                          </span>
+                        </p>
+                        {stats.draft > 0 && (
+                          <p className="text-[10px] text-ink-faint">
+                            작성중 {stats.draft}
+                          </p>
+                        )}
+                      </div>
+                      {s.isOpen ? (
+                        <form action={closeSession}>
+                          <input type="hidden" name="sessionId" value={s.id} />
+                          <Button variant="ghost" size="sm" type="submit">
+                            닫기
+                          </Button>
+                        </form>
+                      ) : (
+                        <form action={reopenSession}>
+                          <input type="hidden" name="sessionId" value={s.id} />
+                          <Button variant="ghost" size="sm" type="submit">
+                            다시 열기
+                          </Button>
+                        </form>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </GlassCard>
+      </section>
+    </AdminShell>
+  );
+}
+
+function SessionCard({
+  eyebrow,
+  icon,
+  title,
+  description,
+  activeChip,
+  openedAt,
+  actionForm,
+}: {
+  eyebrow: string;
+  icon: string;
+  title: string;
+  description: string;
+  activeChip: string | null;
+  openedAt: string | null;
+  actionForm: React.ReactNode;
+}) {
+  return (
+    <GlassCard className="p-6 space-y-5">
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-[10px] uppercase tracking-[0.18em] text-ink-faint">
+            {eyebrow}
+          </p>
+          <h3 className="font-display text-xl text-ink mt-1">{title}</h3>
+          <p className="text-xs text-ink-faint mt-1">{description}</p>
+        </div>
+        <div className="text-3xl">{icon}</div>
+      </div>
+
+      <div className="flex items-center gap-2">
+        {activeChip ? (
+          <MetaChip tone="emerald">{activeChip}</MetaChip>
+        ) : (
+          <MetaChip>닫힘</MetaChip>
+        )}
+        {openedAt && (
+          <span className="text-[11px] text-ink-faint">{openedAt}</span>
+        )}
+      </div>
+
+      {actionForm}
+    </GlassCard>
+  );
+}

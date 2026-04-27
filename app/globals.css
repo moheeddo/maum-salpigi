@@ -1,26 +1,420 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
+
+/* ──────────────────────────────────────────────────────────────
+   Design tokens — "선생님의 책상 위 (Teacher's Desk)"
+   화이트 글래스모피즘 + 한국 노트 감성
+   ────────────────────────────────────────────────────────────── */
 
 @theme inline {
+  /* Project-specific tokens */
+  --color-canvas: var(--canvas);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-haze: var(--haze);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-emerald: var(--emerald);
+  --color-coral: var(--coral);
+
+  /* Compatibility with existing shadcn tokens (mapped to project palette) */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: "Pretendard Variable", "Pretendard", -apple-system,
+    BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", Roboto, sans-serif;
+  --font-display: "Gowun Batang", "Pretendard Variable", serif;
+  --font-mono: "Pretendard Variable", system-ui, monospace;
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-2xl: 2rem;
+  --radius-3xl: 2.5rem;
+  --radius-4xl: 3rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  /* Project palette (warm paper + ink + amber accent) */
+  --canvas: oklch(0.985 0.008 85); /* 따뜻한 종이톤 */
+  --paper: oklch(1 0 0 / 0.72); /* 반투명 글래스 */
+  --ink: oklch(0.28 0.06 250); /* 잉크 블루 (본문) */
+  --ink-soft: oklch(0.45 0.04 250); /* 약한 본문 */
+  --ink-faint: oklch(0.62 0.025 250); /* 메타 텍스트 */
+  --haze: oklch(0.94 0.012 85); /* 보조 표면 */
+  --amber: oklch(0.74 0.14 75); /* 악센트 */
+  --amber-soft: oklch(0.94 0.06 80);
+  --emerald: oklch(0.68 0.13 160); /* 호전·일상 */
+  --coral: oklch(0.7 0.16 25); /* 위험 (red 대신) */
+
+  /* shadcn compatibility (mapped to ink palette) */
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: oklch(1 0 0 / 0.78);
+  --card-foreground: var(--ink);
+  --popover: oklch(1 0 0 / 0.96);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: oklch(0.985 0.008 85);
+  --secondary: oklch(0.96 0.01 80);
+  --secondary-foreground: var(--ink);
+  --muted: oklch(0.95 0.012 80);
+  --muted-foreground: var(--ink-faint);
+  --accent: var(--amber-soft);
+  --accent-foreground: oklch(0.32 0.1 60);
+  --destructive: var(--coral);
+  --border: oklch(0.32 0.06 250 / 0.12);
+  --input: oklch(0.32 0.06 250 / 0.18);
+  --ring: oklch(0.5 0.08 250 / 0.4);
+  --chart-1: oklch(0.55 0.18 250);
+  --chart-2: oklch(0.74 0.14 75);
+  --chart-3: var(--emerald);
+  --chart-4: oklch(0.7 0.1 200);
+  --chart-5: var(--coral);
+  --radius: 1rem;
+  --sidebar: oklch(0.985 0.008 85);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--ink);
+  --sidebar-primary-foreground: var(--canvas);
+  --sidebar-accent: var(--haze);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: oklch(0.32 0.06 250 / 0.1);
+  --sidebar-ring: var(--ring);
+}
+
+.dark {
+  --canvas: oklch(0.18 0.02 250);
+  --paper: oklch(0.25 0.02 250 / 0.7);
+  --ink: oklch(0.95 0.01 80);
+  --ink-soft: oklch(0.78 0.02 80);
+  --ink-faint: oklch(0.6 0.025 80);
+  --haze: oklch(0.24 0.018 250);
+  --amber-soft: oklch(0.32 0.06 70);
+
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: oklch(0.27 0.02 250 / 0.75);
+  --card-foreground: var(--ink);
+  --popover: oklch(0.22 0.02 250 / 0.96);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: oklch(0.2 0.02 250);
+  --secondary: oklch(0.28 0.02 250);
+  --secondary-foreground: var(--ink);
+  --muted: oklch(0.26 0.018 250);
+  --muted-foreground: var(--ink-faint);
+  --accent: oklch(0.32 0.06 70);
+  --accent-foreground: oklch(0.85 0.1 75);
+  --border: oklch(1 0 0 / 0.08);
+  --input: oklch(1 0 0 / 0.12);
+  --ring: oklch(0.7 0.05 250 / 0.35);
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Base layer
+   ────────────────────────────────────────────────────────────── */
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+    outline-color: color-mix(in oklch, var(--color-ring), transparent 50%);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    font-feature-settings: "ss06", "tnum" 0;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-feature-settings: "kern", "liga", "calt";
+    letter-spacing: -0.005em;
+    line-height: 1.55;
+  }
+
+  /* Display / heading 패밀리는 명시적으로만 사용 */
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  /* tabular numbers — 숫자 정렬 필요한 곳에서만 */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklch, var(--amber) 35%, transparent);
+    color: var(--ink);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ──────────────────────────────────────────────────────────────
+   Canvas — 배경 메쉬 그라디언트 + 미세한 종이 그레인
+   ────────────────────────────────────────────────────────────── */
+
+.canvas-aura {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      900px 600px at 12% 8%,
+      oklch(0.95 0.05 230 / 0.55),
+      transparent 60%
+    ),
+    radial-gradient(
+      800px 600px at 88% 18%,
+      oklch(0.96 0.05 80 / 0.45),
+      transparent 65%
+    ),
+    radial-gradient(
+      1000px 700px at 50% 100%,
+      oklch(0.95 0.04 320 / 0.35),
+      transparent 70%
+    );
+}
+
+.dark .canvas-aura {
+  background:
+    radial-gradient(900px 600px at 12% 8%, oklch(0.32 0.08 240 / 0.45), transparent 60%),
+    radial-gradient(800px 600px at 88% 18%, oklch(0.32 0.06 70 / 0.35), transparent 65%),
+    radial-gradient(1000px 700px at 50% 100%, oklch(0.3 0.07 320 / 0.3), transparent 70%);
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Glass — 우리 디자인 시스템의 핵심 표면
+   - 단단한 흰색이 아닌 paper 위에 paper를 얹은 느낌
+   - hover lift는 미세하게
+   ────────────────────────────────────────────────────────────── */
+
+.glass {
+  background: var(--paper);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid oklch(1 0 0 / 0.6);
+  box-shadow:
+    0 1px 0 oklch(1 0 0 / 0.7) inset,
+    0 1px 2px oklch(0.32 0.06 250 / 0.04),
+    0 12px 32px -16px oklch(0.32 0.06 250 / 0.18);
+}
+
+.dark .glass {
+  border-color: oklch(1 0 0 / 0.08);
+  box-shadow:
+    0 1px 0 oklch(1 0 0 / 0.06) inset,
+    0 12px 32px -16px oklch(0 0 0 / 0.5);
+}
+
+.glass-quiet {
+  background: oklch(1 0 0 / 0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid oklch(1 0 0 / 0.5);
+}
+
+.dark .glass-quiet {
+  background: oklch(0.25 0.02 250 / 0.5);
+  border-color: oklch(1 0 0 / 0.06);
+}
+
+.glass-amber {
+  background: oklch(0.97 0.05 80 / 0.65);
+  backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid oklch(0.86 0.08 75 / 0.5);
+  box-shadow:
+    0 1px 0 oklch(1 0 0 / 0.6) inset,
+    0 8px 28px -14px oklch(0.6 0.14 70 / 0.25);
+}
+
+.glass-coral {
+  background: oklch(0.96 0.06 25 / 0.65);
+  backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid oklch(0.78 0.13 25 / 0.45);
+  box-shadow:
+    0 1px 0 oklch(1 0 0 / 0.6) inset,
+    0 8px 28px -14px oklch(0.55 0.16 25 / 0.25);
+}
+
+.glass-emerald {
+  background: oklch(0.96 0.05 160 / 0.65);
+  backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid oklch(0.75 0.1 160 / 0.45);
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Reusable utility — 한국 노트 격자선 (subtle grid lines)
+   ────────────────────────────────────────────────────────────── */
+
+.paper-rule {
+  background-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(2rem - 1px),
+    oklch(0.32 0.06 250 / 0.06) calc(2rem - 1px),
+    oklch(0.32 0.06 250 / 0.06) 2rem
+  );
+  background-size: 100% 2rem;
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Motion
+   ────────────────────────────────────────────────────────────── */
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise {
+  animation: rise-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stagger-children > * {
+  animation: rise-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.stagger-children > *:nth-child(1) {
+  animation-delay: 40ms;
+}
+.stagger-children > *:nth-child(2) {
+  animation-delay: 100ms;
+}
+.stagger-children > *:nth-child(3) {
+  animation-delay: 160ms;
+}
+.stagger-children > *:nth-child(4) {
+  animation-delay: 220ms;
+}
+.stagger-children > *:nth-child(5) {
+  animation-delay: 280ms;
+}
+.stagger-children > *:nth-child(6) {
+  animation-delay: 340ms;
+}
+
+/* Reduced motion 존중 */
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .stagger-children > * {
+    animation: none;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Form elements 베이스 — 글래스 입력
+   ────────────────────────────────────────────────────────────── */
+
+input,
+textarea,
+select,
+button {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Custom dotted divider — 한국 노트 분리선
+   ────────────────────────────────────────────────────────────── */
+
+.divider-dot {
+  height: 1px;
+  background-image: radial-gradient(
+    circle,
+    oklch(0.32 0.06 250 / 0.25) 1px,
+    transparent 1.5px
+  );
+  background-size: 8px 1px;
+  background-repeat: repeat-x;
+  background-position: center;
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Print — PDF 내보내기 / 학부모 상담 자료
+   ────────────────────────────────────────────────────────────── */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 14mm 18mm 14mm;
+  }
+  html,
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  .canvas-aura,
+  nav,
+  .print\:hidden {
+    display: none !important;
+  }
+  .glass,
+  .glass-quiet,
+  .glass-amber,
+  .glass-coral,
+  .glass-emerald {
+    background: white !important;
+    backdrop-filter: none !important;
+    border: 1px solid oklch(0.85 0 0) !important;
+    box-shadow: none !important;
+  }
+  /* 인쇄 시 카드 너무 얇은 ring/그림자 제거 */
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  /* 페이지 분리 단위 */
+  .print-card-page {
+    break-after: page;
+    page-break-after: always;
+  }
+  .print-keep {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }

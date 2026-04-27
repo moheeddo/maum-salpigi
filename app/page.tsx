@@ -1,65 +1,82 @@
-import Image from "next/image";
+import Link from "next/link";
+import { GlassCard } from "@/components/glass-card";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <main className="relative flex-1 flex items-center justify-center px-6 py-16">
+      <div className="w-full max-w-3xl space-y-12 animate-rise">
+        <header className="space-y-4">
+          <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-ink-faint">
+            <span className="w-8 divider-dot" />
+            마음 살피기
+            <span className="w-8 divider-dot" />
+          </div>
+          <h1 className="font-display text-5xl sm:text-6xl tracking-tight text-ink leading-[1.05]">
+            선생님과 나의
+            <br />
+            <span className="text-amber">조용한 대화</span>
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-base text-ink-soft max-w-lg leading-relaxed">
+            매월 우리반 친구들의 마음을 살피고, AI가 사회정서학습(SEL)
+            관점에서 조심스럽게 분석을 거듭니다. 진심을 적는 노트, 진심을
+            읽는 도구.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+        </header>
+
+        <div className="grid gap-4 sm:grid-cols-2 stagger-children">
+          <Link
+            href="/student"
+            className="group block transition-transform duration-500 hover:-translate-y-0.5"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <GlassCard className="p-7 h-full space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs uppercase tracking-[0.18em] text-ink-faint">
+                  for student
+                </span>
+                <span className="text-2xl">🌱</span>
+              </div>
+              <h2 className="font-display text-2xl text-ink">학생</h2>
+              <p className="text-sm text-ink-soft leading-relaxed">
+                출석번호와 4자리 PIN으로 들어와요. <br />
+                솔직하게 써도 괜찮아요. 선생님만 봐요.
+              </p>
+              <div className="pt-2 text-sm font-medium text-amber group-hover:translate-x-1 transition-transform">
+                들어가기 →
+              </div>
+            </GlassCard>
+          </Link>
+
+          <Link
+            href="/admin"
+            className="group block transition-transform duration-500 hover:-translate-y-0.5"
           >
-            Documentation
-          </a>
+            <GlassCard className="p-7 h-full space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs uppercase tracking-[0.18em] text-ink-faint">
+                  for teacher
+                </span>
+                <span className="text-2xl">📓</span>
+              </div>
+              <h2 className="font-display text-2xl text-ink">선생님</h2>
+              <p className="text-sm text-ink-soft leading-relaxed">
+                마스터 PIN으로 학급을 관리하고, <br />
+                AI 분석과 대시보드를 확인합니다.
+              </p>
+              <div className="pt-2 text-sm font-medium text-amber group-hover:translate-x-1 transition-transform">
+                들어가기 →
+              </div>
+            </GlassCard>
+          </Link>
         </div>
-      </main>
-    </div>
+
+        <footer className="pt-6 flex items-center gap-3 text-xs text-ink-faint">
+          <span>SEL · NVC 기반 코칭 보조</span>
+          <span className="opacity-50">·</span>
+          <span>학급 1개 전용 도구</span>
+          <span className="opacity-50">·</span>
+          <span>대학원 연구 자료</span>
+        </footer>
+      </div>
+    </main>
   );
 }
