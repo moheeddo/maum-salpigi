@@ -9,6 +9,7 @@ import type {
   MonthlyQuestions,
 } from "@/lib/sessions/template";
 import { FormRenderer } from "./form-renderer";
+import { decryptAnswers } from "@/lib/crypto/pii";
 
 export default async function FormSessionPage({
   params,
@@ -51,7 +52,9 @@ export default async function FormSessionPage({
     )
     .limit(1);
 
-  const initialAnswers = (existing?.answers as AnswerMap | null) ?? {};
+  const initialAnswers = existing?.answers
+    ? decryptAnswers(existing.answers as AnswerMap)
+    : {};
   const alreadySubmitted = existing ? !existing.isDraft : false;
 
   const title =

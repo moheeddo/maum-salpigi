@@ -1,5 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db/client";
+import { decryptName, decryptStudents } from "@/lib/crypto/pii";
 
 export type GraphNode = {
   id: string;
@@ -37,11 +38,12 @@ export async function getRelationshipGraph(
   classId: string,
   monthLabel?: string,
 ): Promise<GraphData> {
-  const students = await db
+  const studentsRaw = await db
     .select()
     .from(schema.students)
     .where(eq(schema.students.classId, classId))
     .orderBy(asc(schema.students.classNumber));
+  const students = decryptStudents(studentsRaw);
 
   const whereClause = monthLabel
     ? and(
@@ -121,8 +123,9 @@ export async function getRelationshipGraph(
   );
   const externalCounts = new Map<string, "close" | "uncomfortable">();
   for (const r of externalRaw) {
-    if (!externalCounts.has(r.toName)) {
-      externalCounts.set(r.toName, r.sentiment);
+    const plainName = decryptName(r.toName);
+    if (!externalCounts.has(plainName)) {
+      externalCounts.set(plainName, r.sentiment);
     }
   }
   const externalNames = Array.from(externalCounts.entries()).map(

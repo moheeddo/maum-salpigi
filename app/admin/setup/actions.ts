@@ -7,6 +7,7 @@ import { db, schema } from "@/lib/db/client";
 import { getAdminSession } from "@/lib/auth/session";
 import { hashPin, generateStudentPin } from "@/lib/auth/pin";
 import { setFlash } from "@/lib/auth/flash";
+import { encryptName } from "@/lib/crypto/pii";
 
 async function requireAdmin() {
   const session = await getAdminSession();
@@ -67,7 +68,7 @@ export async function bulkRegisterStudents(formData: FormData) {
       await tx.insert(schema.students).values({
         classId: session.classId,
         classNumber: p.classNumber,
-        name: p.name,
+        name: encryptName(p.name),
         pinHash,
       });
     }

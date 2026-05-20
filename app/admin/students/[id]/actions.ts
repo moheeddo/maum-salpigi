@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db/client";
 import { getAdminSession } from "@/lib/auth/session";
 import { analyzeResponse } from "@/lib/ai/analyze";
+import { encrypt } from "@/lib/crypto/encryption";
 
 async function requireAdmin() {
   const s = await getAdminSession();
@@ -42,13 +43,17 @@ export async function saveTeacherNote(formData: FormData) {
     return;
   }
 
+  const cipherContent = encrypt(content);
+
   if (noteId) {
     await db
       .update(schema.teacherNotes)
-      .set({ content, updatedAt: new Date() })
+      .set({ content: cipherContent, updatedAt: new Date() })
       .where(eq(schema.teacherNotes.id, noteId));
   } else {
-    await db.insert(schema.teacherNotes).values({ studentId, content });
+    await db
+      .insert(schema.teacherNotes)
+      .values({ studentId, content: cipherContent });
   }
 
   revalidatePath(`/admin/students/${studentId}`);

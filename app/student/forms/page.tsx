@@ -10,6 +10,7 @@ import {
 import { GlassCard } from "@/components/glass-card";
 import { Button } from "@/components/ui/button";
 import { logoutStudent } from "../actions";
+import { decryptName } from "@/lib/crypto/pii";
 
 export default async function StudentFormsPage() {
   const session = await getStudentSession();
@@ -78,7 +79,9 @@ export default async function StudentFormsPage() {
             <p className="text-xs uppercase tracking-[0.18em] text-ink-faint tabular">
               {student.classNumber}번
             </p>
-            <h1 className="font-display text-3xl text-ink">{student.name}</h1>
+            <h1 className="font-display text-3xl text-ink">
+              {decryptName(student.name)}
+            </h1>
           </div>
           <form action={logoutStudent}>
             <Button variant="ghost" size="sm" type="submit" className="text-ink-faint hover:text-ink">

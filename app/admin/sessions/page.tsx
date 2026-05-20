@@ -18,6 +18,7 @@ import {
 import { AdminShell, SectionHeader, MetaChip } from "@/components/admin-shell";
 import { GlassCard } from "@/components/glass-card";
 import { Button } from "@/components/ui/button";
+import Link from "next/link";
 
 function formatDate(d: Date | null) {
   if (!d) return "—";
@@ -79,6 +80,7 @@ export default async function SessionsPage() {
           description={`"선생님께만 들려드리는 나의 이야기" · 22문항`}
           activeChip={activeInitial ? "열림" : null}
           openedAt={activeInitial ? formatDate(activeInitial.openedAt) : null}
+          editHref="/admin/sessions/template/initial"
           actionForm={
             activeInitial ? (
               <form action={closeSession}>
@@ -106,6 +108,7 @@ export default async function SessionsPage() {
             activeMonthly ? `${activeMonthly.monthLabel} 열림` : null
           }
           openedAt={activeMonthly ? formatDate(activeMonthly.openedAt) : null}
+          editHref="/admin/sessions/template/monthly"
           actionForm={
             activeMonthly ? (
               <form action={closeSession}>
@@ -205,6 +208,7 @@ function SessionCard({
   activeChip,
   openedAt,
   actionForm,
+  editHref,
 }: {
   eyebrow: string;
   icon: string;
@@ -213,6 +217,7 @@ function SessionCard({
   activeChip: string | null;
   openedAt: string | null;
   actionForm: React.ReactNode;
+  editHref?: string;
 }) {
   return (
     <GlassCard className="p-6 space-y-5">
@@ -239,6 +244,17 @@ function SessionCard({
       </div>
 
       {actionForm}
+
+      {editHref && (
+        <div className="pt-2 border-t border-ink/8">
+          <Link
+            href={editHref}
+            className="text-xs text-ink-faint hover:text-ink transition-colors inline-flex items-center gap-1"
+          >
+            ✎ 질문 양식 편집
+          </Link>
+        </div>
+      )}
     </GlassCard>
   );
 }

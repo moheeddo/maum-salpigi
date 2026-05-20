@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/client";
+import { decryptName } from "@/lib/crypto/pii";
 
 const RISK_WEIGHT = { low: 0, medium: 5, high: 10 } as const;
 
@@ -75,7 +76,7 @@ export async function getPrioritizedStudents(
 
     return {
       studentId: r.studentId,
-      studentName: r.studentName,
+      studentName: decryptName(r.studentName),
       classNumber: r.classNumber,
       riskLevel: risk,
       summary: r.summary ?? "",
@@ -114,5 +115,7 @@ export async function getUnsubmittedStudents(
     );
 
   const submittedSet = new Set(submitted.map((r) => r.studentId));
-  return all.filter((s) => !submittedSet.has(s.id));
+  return all
+    .filter((s) => !submittedSet.has(s.id))
+    .map((s) => ({ ...s, name: decryptName(s.name) }));
 }

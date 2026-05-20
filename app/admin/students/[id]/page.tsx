@@ -18,6 +18,8 @@ import { SelRadar } from "@/components/sel-radar";
 import { RiskBadge } from "@/components/risk-badge";
 import { TeacherNoteEditor } from "@/components/teacher-note-editor";
 import { reanalyzeResponse } from "./actions";
+import { decryptAnswers, decryptName } from "@/lib/crypto/pii";
+import { decrypt } from "@/lib/crypto/encryption";
 
 function formatKST(d: Date | string | null | undefined) {
   if (!d) return "—";
@@ -60,6 +62,8 @@ export default async function StudentDetailPage({
 
   if (!student) redirect("/admin/students");
 
+  const studentName = decryptName(student.name);
+
   const responses = await db
     .select({
       response: schema.responses,
@@ -83,11 +87,12 @@ export default async function StudentDetailPage({
     .where(eq(schema.responses.studentId, student.id))
     .orderBy(desc(schema.responses.submittedAt));
 
-  const notes = await db
+  const notesRaw = await db
     .select()
     .from(schema.teacherNotes)
     .where(eq(schema.teacherNotes.studentId, student.id))
     .orderBy(desc(schema.teacherNotes.updatedAt));
+  const notes = notesRaw.map((n) => ({ ...n, content: decrypt(n.content) }));
 
   const latestAnalysis = responses.find((r) => r.analysis)?.analysis ?? null;
 
@@ -96,9 +101,9 @@ export default async function StudentDetailPage({
       crumbs={[
         { href: "/admin/dashboard", label: "대시보드" },
         { href: "/admin/students", label: "학생 카르테" },
-        { label: student.name },
+        { label: studentName },
       ]}
-      title={student.name}
+      title={studentName}
       subtitle={`${klass.name} · ${student.classNumber}번${
         latestAnalysis ? "" : " · 아직 분석 없음"
       }`}
@@ -157,7 +162,7 @@ export default async function StudentDetailPage({
                   s.type,
                   t.questions as InitialQuestions | MonthlyQuestions,
                 );
-                const answers = r.answers as AnswerMap;
+                const answers = decryptAnswers(r.answers as AnswerMap);
 
                 const cf = a?.changeFromLast as
                   | { direction: ChangeDirection; notes: string }

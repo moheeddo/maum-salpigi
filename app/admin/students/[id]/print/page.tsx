@@ -8,6 +8,8 @@ import type { SelScores } from "@/lib/ai/schemas";
 import { SelRadar } from "@/components/sel-radar";
 import { Button } from "@/components/ui/button";
 import { PrintTrigger } from "./print-trigger";
+import { decryptName } from "@/lib/crypto/pii";
+import { decrypt } from "@/lib/crypto/encryption";
 
 function formatKST(d: Date | string | null | undefined) {
   if (!d) return "—";
@@ -64,7 +66,9 @@ export default async function StudentPrintPage({
   const submitted = responses.filter((r) => !r.response.isDraft && r.analysis);
   const latest = submitted[submitted.length - 1]?.analysis;
 
-  const notes =
+  const studentName = decryptName(student.name);
+
+  const notesRaw =
     mode === "full"
       ? await db
           .select()
@@ -72,6 +76,7 @@ export default async function StudentPrintPage({
           .where(eq(schema.teacherNotes.studentId, student.id))
           .orderBy(desc(schema.teacherNotes.updatedAt))
       : [];
+  const notes = notesRaw.map((n) => ({ ...n, content: decrypt(n.content) }));
 
   return (
     <main className="min-h-screen bg-white text-ink px-4 sm:px-8 py-6 sm:py-10 print:p-0">
@@ -115,7 +120,7 @@ export default async function StudentPrintPage({
           <p className="text-[11px] uppercase tracking-[0.22em] text-ink-faint">
             마음 살피기 · 학생 카르테
           </p>
-          <h1 className="font-display text-3xl text-ink mt-2">{student.name}</h1>
+          <h1 className="font-display text-3xl text-ink mt-2">{studentName}</h1>
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-soft mt-2 tabular">
             <span>{klass.name}</span>
             <span>{student.classNumber}번</span>

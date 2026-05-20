@@ -10,6 +10,7 @@ import {
 } from "@/lib/sessions/manage";
 import { AdminShell, MetaChip } from "@/components/admin-shell";
 import { GlassCard } from "@/components/glass-card";
+import { decryptStudents } from "@/lib/crypto/pii";
 
 export default async function StudentsListPage() {
   const session = await getAdminSession();
@@ -17,7 +18,7 @@ export default async function StudentsListPage() {
   const klass = await getClassSingleton();
   if (!klass) redirect("/admin/setup/init");
 
-  const [students, activeInitial, activeMonthly] = await Promise.all([
+  const [studentsRaw, activeInitial, activeMonthly] = await Promise.all([
     db
       .select()
       .from(schema.students)
@@ -26,6 +27,7 @@ export default async function StudentsListPage() {
     getActiveInitialSession(klass.id),
     getActiveMonthlySession(klass.id),
   ]);
+  const students = decryptStudents(studentsRaw);
 
   const activeIds = [activeInitial?.id, activeMonthly?.id].filter(
     Boolean,

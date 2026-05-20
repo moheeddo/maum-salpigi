@@ -3,6 +3,9 @@ import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db/client";
 import { getAdminSession } from "@/lib/auth/session";
 import { getClassSingleton } from "@/lib/auth/class";
+import { decryptAnswers, decryptName } from "@/lib/crypto/pii";
+import { decrypt } from "@/lib/crypto/encryption";
+import type { AnswerMap } from "@/lib/sessions/template";
 
 export const dynamic = "force-dynamic";
 
@@ -76,20 +79,32 @@ export async function GET() {
         .where(eq(schema.students.classId, klass.id)),
     ]);
 
+  // 내려받기 시점에 복호화 — 파일은 평문이므로 안전하게 보관·삭제할 책임은 사용자에게 있음.
   const payload = {
     exportedAt: new Date().toISOString(),
     schemaVersion: 1,
+    confidentiality:
+      "이 파일은 학생 개인정보(이름·자유 응답·코칭 노트 등)를 복호화한 평문 사본입니다. 외부 유출 금지.",
     class: {
       id: klass.id,
       name: klass.name,
       schoolYear: klass.schoolYear,
     },
-    students,
+    students: students.map((s) => ({ ...s, name: decryptName(s.name) })),
     sessions,
-    responses: responses.map((r) => r.response),
+    responses: responses.map((r) => ({
+      ...r.response,
+      answers: decryptAnswers(r.response.answers as AnswerMap),
+    })),
     analyses: analyses.map((a) => a.analysis),
-    teacherNotes: teacherNotes.map((n) => n.teacher_notes),
-    relationships: relationships.map((r) => r.relationships),
+    teacherNotes: teacherNotes.map((n) => ({
+      ...n.teacher_notes,
+      content: decrypt(n.teacher_notes.content),
+    })),
+    relationships: relationships.map((r) => ({
+      ...r.relationships,
+      toName: decryptName(r.relationships.toName),
+    })),
   };
 
   return new NextResponse(JSON.stringify(payload, null, 2), {

@@ -7,6 +7,7 @@ import { db, schema } from "@/lib/db/client";
 import { getStudentSession } from "@/lib/auth/session";
 import type { AnswerMap } from "@/lib/sessions/template";
 import { analyzeResponse } from "@/lib/ai/analyze";
+import { encryptAnswers } from "@/lib/crypto/pii";
 import { after } from "next/server";
 
 async function requireStudent() {
@@ -45,6 +46,7 @@ export async function autoSaveDraft(formData: FormData): Promise<{ ok: true }> {
   if (!sessionId) throw new Error("세션 ID가 없어요.");
 
   const answers = JSON.parse(answersJson) as AnswerMap;
+  const cipherAnswers = encryptAnswers(answers);
 
   const { sess, existing } = await loadSessionAndResponse(
     sessionId,
@@ -59,13 +61,13 @@ export async function autoSaveDraft(formData: FormData): Promise<{ ok: true }> {
   if (existing) {
     await db
       .update(schema.responses)
-      .set({ answers, updatedAt: new Date() })
+      .set({ answers: cipherAnswers, updatedAt: new Date() })
       .where(eq(schema.responses.id, existing.id));
   } else {
     await db.insert(schema.responses).values({
       studentId: me.studentId,
       sessionId: sess.id,
-      answers,
+      answers: cipherAnswers,
       isDraft: true,
     });
   }
@@ -80,6 +82,7 @@ export async function submitResponse(formData: FormData) {
   if (!sessionId) throw new Error("세션 ID가 없어요.");
 
   const answers = JSON.parse(answersJson) as AnswerMap;
+  const cipherAnswers = encryptAnswers(answers);
 
   const { sess, existing } = await loadSessionAndResponse(
     sessionId,
@@ -98,7 +101,7 @@ export async function submitResponse(formData: FormData) {
     await db
       .update(schema.responses)
       .set({
-        answers,
+        answers: cipherAnswers,
         isDraft: false,
         submittedAt: now,
         updatedAt: now,
@@ -111,7 +114,7 @@ export async function submitResponse(formData: FormData) {
       .values({
         studentId: me.studentId,
         sessionId: sess.id,
-        answers,
+        answers: cipherAnswers,
         isDraft: false,
         submittedAt: now,
       })

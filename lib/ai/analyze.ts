@@ -9,6 +9,9 @@ import type {
 import { AnalysisSchema } from "./schemas";
 import { SYSTEM_PROMPT, buildUserPrompt } from "./prompts";
 import { serializeAnswers, pseudonymOf } from "./serialize";
+import { buildNameMap, redactText, resolveFriendName } from "./redact";
+import { decryptAnswers, encryptName } from "@/lib/crypto/pii";
+import { decrypt } from "@/lib/crypto/encryption";
 
 const MODEL_ID = "anthropic/claude-sonnet-4-5";
 
@@ -49,11 +52,27 @@ export async function analyzeResponse(responseId: string): Promise<void> {
   }
 
   const pseudonym = pseudonymOf(row.student.id, row.student.classNumber);
-  const questionsAndAnswers = serializeAnswers(
+
+  // 학급 명부를 미리 복호화해 인코더 매핑 생성
+  const classmatesRaw = await db
+    .select()
+    .from(schema.students)
+    .where(eq(schema.students.classId, row.student.classId));
+  const classmates = classmatesRaw.map((s) => ({
+    id: s.id,
+    classNumber: s.classNumber,
+    name: decrypt(s.name),
+  }));
+  const nameMap = buildNameMap(classmates);
+
+  // 응답 답변은 DB에 암호화돼 있으므로 복호화 후 직렬화 → 학급 이름 토큰 치환
+  const plaintextAnswers = decryptAnswers(row.response.answers as AnswerMap);
+  const rawQA = serializeAnswers(
     row.session.type,
     row.template.questions as InitialQuestions | MonthlyQuestions,
-    row.response.answers as AnswerMap,
+    plaintextAnswers,
   );
+  const questionsAndAnswers = redactText(rawQA, nameMap);
 
   // 이전 분석 컨텍스트 — 같은 학생의 다른 응답들
   let initialContext: string | null = null;
@@ -178,23 +197,20 @@ export async function analyzeResponse(responseId: string): Promise<void> {
     .where(eq(schema.relationships.responseId, row.response.id));
 
   if (object.namedFriends.length > 0 && row.session.monthLabel) {
-    // 학급 내 학생과 이름 매칭
-    const classmates = await db
-      .select()
-      .from(schema.students)
-      .where(eq(schema.students.classId, row.student.classId));
-
-    const nameToId = new Map(classmates.map((s) => [s.name, s.id]));
-
+    // AI는 학급 친구를 "친구-N번" 토큰으로 반환 → 디코더로 학급 학생 ID에 연결.
+    // 학급 외 친구는 토큰이 아닌 실명 → toName 컬럼에 암호화 저장.
     await db.insert(schema.relationships).values(
-      object.namedFriends.map((f) => ({
-        fromStudentId: row.student.id,
-        toName: f.name,
-        toStudentId: nameToId.get(f.name) ?? null,
-        sentiment: f.sentiment,
-        monthLabel: row.session.monthLabel!,
-        responseId: row.response.id,
-      })),
+      object.namedFriends.map((f) => {
+        const resolved = resolveFriendName(f.name, nameMap);
+        return {
+          fromStudentId: row.student.id,
+          toName: encryptName(resolved.name),
+          toStudentId: resolved.classmate?.id ?? null,
+          sentiment: f.sentiment,
+          monthLabel: row.session.monthLabel!,
+          responseId: row.response.id,
+        };
+      }),
     );
   }
 }

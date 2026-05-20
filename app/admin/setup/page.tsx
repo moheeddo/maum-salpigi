@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { bulkRegisterStudents, resetStudentPin, removeStudent } from "./actions";
+import { decryptStudents } from "@/lib/crypto/pii";
 
 export default async function SetupPage({
   searchParams,
@@ -25,11 +26,12 @@ export default async function SetupPage({
   const justIssuedPin = params.pin;
   const justIssuedNumber = params.n;
 
-  const students = await db
+  const studentsRaw = await db
     .select()
     .from(schema.students)
     .where(eq(schema.students.classId, klass.id))
     .orderBy(asc(schema.students.classNumber));
+  const students = decryptStudents(studentsRaw);
 
   return (
     <AdminShell
