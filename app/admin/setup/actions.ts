@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db/client";
 import { getAdminSession } from "@/lib/auth/session";
 import { hashPin, generateStudentPin } from "@/lib/auth/pin";
@@ -109,6 +109,45 @@ export async function resetStudentPin(formData: FormData) {
   revalidatePath("/admin/setup");
   revalidatePath("/admin/setup/print");
   redirect(`/admin/setup?pin=${newPin}&n=${student.classNumber}`);
+}
+
+/**
+ * 암호화 PIN이 없는(pinEnc=NULL) 기존 학생들의 PIN을 일괄 재발급한다.
+ * 이전 방식(해시만 저장)으로 등록돼 화면에서 다시 볼 수 없던 학생들을
+ * 새 PIN으로 발급해 열람·인쇄 가능하게 만든다.
+ * 이미 암호화 PIN이 있는 학생은 건드리지 않는다.
+ */
+export async function reissueMissingPins() {
+  const session = await requireAdmin();
+
+  const missing = await db
+    .select({ id: schema.students.id })
+    .from(schema.students)
+    .where(
+      and(
+        eq(schema.students.classId, session.classId),
+        isNull(schema.students.pinEnc),
+      ),
+    );
+
+  if (missing.length === 0) {
+    redirect("/admin/setup");
+  }
+
+  await db.transaction(async (tx) => {
+    for (const s of missing) {
+      const newPin = generateStudentPin();
+      const pinHash = await hashPin(newPin);
+      await tx
+        .update(schema.students)
+        .set({ pinHash, pinEnc: encrypt(newPin), pinResetAt: new Date() })
+        .where(eq(schema.students.id, s.id));
+    }
+  });
+
+  revalidatePath("/admin/setup");
+  revalidatePath("/admin/setup/print");
+  redirect("/admin/setup/print");
 }
 
 export async function removeStudent(formData: FormData) {

@@ -62,6 +62,22 @@ PIN을 "언제든 다시 볼 수 있게" 하려면 평문을 복구 가능한 �
 2. 코드 커밋 & push → Vercel 자동 배포
 3. 기존 학생은 학생 관리에서 "새 PIN"을 눌러 PIN 카드에 다시 나타나게 함
 
+## 3-1. 추가 요청 — 기존 학생 일괄 재발급 (2026-06-04)
+
+**요청**: "기존 학생들 PIN 일괄 재발급해줘."
+
+배포 시점에 이미 등록돼 있던 학생 25명은 `pinEnc`가 `NULL`이라 화면에서 PIN을 다시 볼 수 없었다. 이들을 한 번에 새 PIN으로 발급하는 기능 추가.
+
+| 사항 | 결정 |
+|---|---|
+| 실행 위치 | **앱 server action**(`reissueMissingPins`)으로 처리. 로컬에서 DB에 직접 쓰면 프로덕션 암호화 키(`ENCRYPTION_KEY`)·페퍼(`MASTER_PIN_PEPPER`) 불일치 위험이 있어, **프로덕션 런타임에서 올바른 키로** 해시·암호화하도록 함. |
+| 대상 | `pinEnc IS NULL`인 학생만. 이미 암호화 PIN이 있는 학생은 건드리지 않음. |
+| UI | 학생 관리 상단에 안내 카드 + `🔄 N명 PIN 일괄 재발급` 버튼(`reissue-button.tsx`). 파괴적 작업이라 `window.confirm`으로 확인. |
+| 실행 후 | 재발급 → `/admin/setup/print` 로 이동해 바로 인쇄. |
+| 주의 | 재발급 시 **기존 PIN 즉시 무효화** → 학생들에게 새 PIN 재배포 필요. |
+
+신규/수정: `app/admin/setup/actions.ts`(`reissueMissingPins`), `app/admin/setup/reissue-button.tsx`(신규), `app/admin/setup/page.tsx`(안내 카드/버튼).
+
 ## 4. 검증
 
 - `npx tsc --noEmit` 통과

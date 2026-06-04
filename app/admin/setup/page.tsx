@@ -9,10 +9,16 @@ import { GlassCard } from "@/components/glass-card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { bulkRegisterStudents, resetStudentPin, removeStudent } from "./actions";
+import {
+  bulkRegisterStudents,
+  resetStudentPin,
+  removeStudent,
+  reissueMissingPins,
+} from "./actions";
 import { decryptName } from "@/lib/crypto/pii";
 import { decrypt } from "@/lib/crypto/encryption";
 import { PinReveal } from "./pin-reveal";
+import { ReissueButton } from "./reissue-button";
 
 export default async function SetupPage({
   searchParams,
@@ -38,6 +44,7 @@ export default async function SetupPage({
     name: decryptName(s.name),
     pin: s.pinEnc ? decrypt(s.pinEnc) : null,
   }));
+  const missingCount = students.filter((s) => s.pin === null).length;
 
   return (
     <AdminShell
@@ -71,6 +78,22 @@ export default async function SetupPage({
           <p className="text-xs text-[oklch(0.45_0.1_160)] mt-2">
             이 PIN은 학생 목록의 <span className="text-ink">“••••”</span>를 눌러 언제든 다시 볼 수 있고, PIN 카드 인쇄도 여러 번 할 수 있어요.
           </p>
+        </GlassCard>
+      )}
+
+      {missingCount > 0 && (
+        <GlassCard tone="amber" className="p-5 animate-rise flex items-center justify-between gap-4 flex-wrap">
+          <div className="min-w-0">
+            <p className="text-sm text-[oklch(0.4_0.13_70)]">
+              <span className="font-display text-base">{missingCount}명</span>의
+              학생은 이전 방식으로 발급돼 PIN을 다시 볼 수 없어요.
+            </p>
+            <p className="text-xs text-[oklch(0.45_0.11_70)] mt-1">
+              일괄 재발급하면 새 PIN이 발급돼 열람·인쇄할 수 있어요. 기존 PIN은
+              무효화되니, 새 PIN을 학생들에게 다시 나눠주세요.
+            </p>
+          </div>
+          <ReissueButton count={missingCount} action={reissueMissingPins} />
         </GlassCard>
       )}
 
