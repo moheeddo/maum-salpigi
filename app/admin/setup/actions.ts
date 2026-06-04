@@ -6,8 +6,8 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db/client";
 import { getAdminSession } from "@/lib/auth/session";
 import { hashPin, generateStudentPin } from "@/lib/auth/pin";
-import { setFlash } from "@/lib/auth/flash";
 import { encryptName } from "@/lib/crypto/pii";
+import { encrypt } from "@/lib/crypto/encryption";
 
 async function requireAdmin() {
   const session = await getAdminSession();
@@ -70,20 +70,14 @@ export async function bulkRegisterStudents(formData: FormData) {
         classNumber: p.classNumber,
         name: encryptName(p.name),
         pinHash,
+        // 선생님이 언제든 다시 볼 수 있도록 평문 PIN을 암호화해 보관
+        pinEnc: encrypt(p.plainPin),
       });
     }
   });
 
-  // 평문 PIN을 일회용 쿠키에 담아 인쇄 페이지로 전달 (한 번만 볼 수 있음)
-  await setFlash(
-    parsed.map((p) => ({
-      classNumber: p.classNumber,
-      name: p.name,
-      pin: p.plainPin,
-    })),
-  );
-
   revalidatePath("/admin/setup");
+  revalidatePath("/admin/setup/print");
   redirect(`/admin/setup/print`);
 }
 
@@ -109,10 +103,11 @@ export async function resetStudentPin(formData: FormData) {
 
   await db
     .update(schema.students)
-    .set({ pinHash, pinResetAt: new Date() })
+    .set({ pinHash, pinEnc: encrypt(newPin), pinResetAt: new Date() })
     .where(eq(schema.students.id, studentId));
 
   revalidatePath("/admin/setup");
+  revalidatePath("/admin/setup/print");
   redirect(`/admin/setup?pin=${newPin}&n=${student.classNumber}`);
 }
 

@@ -38,6 +38,9 @@ export const students = pgTable(
     classNumber: integer("class_number").notNull(),
     name: text("name").notNull(),
     pinHash: text("pin_hash").notNull(),
+    // 로그인 검증은 pinHash(bcrypt)로 하고, 선생님이 언제든 다시 볼 수 있도록
+    // 평문 PIN을 양방향 암호화(이름과 동일 방식)해 보관. 기존 학생은 비어있을 수 있음.
+    pinEnc: text("pin_enc"),
     pinResetAt: timestamp("pin_reset_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },

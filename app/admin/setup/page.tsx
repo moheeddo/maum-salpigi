@@ -10,7 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { bulkRegisterStudents, resetStudentPin, removeStudent } from "./actions";
-import { decryptStudents } from "@/lib/crypto/pii";
+import { decryptName } from "@/lib/crypto/pii";
+import { decrypt } from "@/lib/crypto/encryption";
+import { PinReveal } from "./pin-reveal";
 
 export default async function SetupPage({
   searchParams,
@@ -31,7 +33,11 @@ export default async function SetupPage({
     .from(schema.students)
     .where(eq(schema.students.classId, klass.id))
     .orderBy(asc(schema.students.classNumber));
-  const students = decryptStudents(studentsRaw);
+  const students = studentsRaw.map((s) => ({
+    ...s,
+    name: decryptName(s.name),
+    pin: s.pinEnc ? decrypt(s.pinEnc) : null,
+  }));
 
   return (
     <AdminShell
@@ -63,7 +69,7 @@ export default async function SetupPage({
             </span>
           </p>
           <p className="text-xs text-[oklch(0.45_0.1_160)] mt-2">
-            이 화면을 떠나면 다시 볼 수 없어요. 학생에게 전달 후 닫아주세요.
+            이 PIN은 학생 목록의 <span className="text-ink">“••••”</span>를 눌러 언제든 다시 볼 수 있고, PIN 카드 인쇄도 여러 번 할 수 있어요.
           </p>
         </GlassCard>
       )}
@@ -117,6 +123,7 @@ export default async function SetupPage({
                     <span className="text-sm text-ink truncate">{s.name}</span>
                   </div>
                   <div className="flex items-center gap-1">
+                    <PinReveal pin={s.pin} />
                     <form action={resetStudentPin}>
                       <input type="hidden" name="studentId" value={s.id} />
                       <Button
