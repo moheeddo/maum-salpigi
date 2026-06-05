@@ -3,5 +3,5 @@
   "framework": "nextjs",
   "buildCommand": "next build",
   "installCommand": "pnpm install",
-  "regions": ["icn1"]
+  "regions": ["sin1"]
 }
