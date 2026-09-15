@@ -10,7 +10,6 @@ import { flattenQuestions } from "@/lib/sessions/template";
 import { GlassCard } from "@/components/glass-card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { autoSaveDraft, submitResponse } from "./actions";
 
 type Props = {
   sessionId: string;
@@ -19,6 +18,12 @@ type Props = {
   questions: InitialQuestions | MonthlyQuestions;
   initialAnswers: AnswerMap;
   alreadySubmitted: boolean;
+  submitAction: (formData: FormData) => Promise<void>;
+  // 없으면 자동저장을 하지 않는다 (선생님 대리 입력은 저장 버튼으로만 확정)
+  saveDraftAction?: (formData: FormData) => Promise<unknown>;
+  hiddenFields?: Record<string, string>;
+  submitLabel?: string;
+  hint?: string;
 };
 
 const SAVE_DEBOUNCE_MS = 1500;
@@ -30,6 +35,11 @@ export function FormRenderer({
   questions,
   initialAnswers,
   alreadySubmitted,
+  submitAction,
+  saveDraftAction,
+  hiddenFields,
+  submitLabel = "선생님께 보내기",
+  hint = "하나씩 천천히 답해줘요. 자동으로 저장돼요.",
 }: Props) {
   const flat = flattenQuestions(type, questions);
   const [answers, setAnswers] = useState<AnswerMap>(initialAnswers);
@@ -40,21 +50,27 @@ export function FormRenderer({
 
   const triggerSave = useCallback(
     (next: AnswerMap) => {
-      if (alreadySubmitted) return;
+      if (alreadySubmitted || !saveDraftAction) return;
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(async () => {
         const snapshot = JSON.stringify(next);
         if (snapshot === lastSavedSnapshot.current) return;
         const fd = new FormData();
-        fd.set("sessionId", sessionId);
-        fd.set("answers", snapshot);
-        await autoSaveDraft(fd);
+        buildFormData(fd, snapshot);
+        await saveDraftAction(fd);
         lastSavedSnapshot.current = snapshot;
         setSavedAt(new Date());
       }, SAVE_DEBOUNCE_MS);
     },
-    [sessionId, alreadySubmitted],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sessionId, alreadySubmitted, saveDraftAction],
   );
+
+  function buildFormData(fd: FormData, answersJson: string) {
+    fd.set("sessionId", sessionId);
+    fd.set("answers", answersJson);
+    for (const [k, v] of Object.entries(hiddenFields ?? {})) fd.set(k, v);
+  }
 
   useEffect(() => () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -72,9 +88,8 @@ export function FormRenderer({
     if (alreadySubmitted) return;
     startSubmit(async () => {
       const fd = new FormData();
-      fd.set("sessionId", sessionId);
-      fd.set("answers", JSON.stringify(answers));
-      await submitResponse(fd);
+      buildFormData(fd, JSON.stringify(answers));
+      await submitAction(fd);
     });
   };
 
@@ -104,7 +119,7 @@ export function FormRenderer({
           {title}
         </h1>
         <p className="text-sm text-ink-soft">
-          하나씩 천천히 답해줘요. 자동으로 저장돼요.
+          {hint}
         </p>
 
         {/* 진행도 — 종이 노트 위 색연필 라인 느낌 */}
@@ -164,7 +179,9 @@ export function FormRenderer({
                         hour: "2-digit",
                         minute: "2-digit",
                       })}`
-                    : "쓰는 중…"}
+                    : saveDraftAction
+                      ? "쓰는 중…"
+                      : "저장 버튼을 눌러야 반영돼요"}
             </p>
             <Button
               onClick={handleSubmit}
@@ -197,7 +214,7 @@ export function FormRenderer({
                   보내는 중
                 </span>
               ) : (
-                "선생님께 보내기"
+                submitLabel
               )}
             </Button>
           </GlassCard>

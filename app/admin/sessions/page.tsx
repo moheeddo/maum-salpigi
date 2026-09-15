@@ -14,7 +14,9 @@ import {
   openMonthlySession,
   closeSession,
   reopenSession,
+  deleteSessionResponses,
 } from "./actions";
+import { ConfirmForm } from "@/components/confirm-form";
 import { AdminShell, SectionHeader, MetaChip } from "@/components/admin-shell";
 import { GlassCard } from "@/components/glass-card";
 import { Button } from "@/components/ui/button";
@@ -159,7 +161,7 @@ export default async function SessionsPage() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 sm:gap-3">
+                    <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 sm:gap-x-3">
                       <div className="text-right">
                         <p className="text-xs sm:text-sm tabular text-ink">
                           {stats.submitted}/{totalStudents}
@@ -173,6 +175,26 @@ export default async function SessionsPage() {
                           </p>
                         )}
                       </div>
+                      {stats.submitted + stats.draft > 0 && (
+                        <ConfirmForm
+                          action={deleteSessionResponses}
+                          message={`"${
+                            s.type === "initial"
+                              ? "학기초 자기소개"
+                              : `${s.monthLabel} 쪽지상담`
+                          }" 응답 ${stats.submitted + stats.draft}건(제출 ${stats.submitted}·작성중 ${stats.draft})을 모두 삭제할까요?\n\n• 응답 원문·AI 분석·교우관계 기록이 함께 지워져요.\n• 되돌릴 수 없어요.\n• 세션은 그대로 남고, 열려 있으면 학생들이 다시 작성할 수 있어요.`}
+                        >
+                          <input type="hidden" name="sessionId" value={s.id} />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            type="submit"
+                            className="text-ink-faint hover:text-coral"
+                          >
+                            응답 삭제
+                          </Button>
+                        </ConfirmForm>
+                      )}
                       {s.isOpen ? (
                         <form action={closeSession}>
                           <input type="hidden" name="sessionId" value={s.id} />

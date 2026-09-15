@@ -1,4 +1,4 @@
-import { generateObject } from "ai";
+import { generateStructured } from "./upstage";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { db, schema } from "@/lib/db/client";
 import type {
@@ -12,8 +12,6 @@ import { serializeAnswers, pseudonymOf } from "./serialize";
 import { buildNameMap, redactText, resolveFriendName } from "./redact";
 import { decryptAnswers, encryptName } from "@/lib/crypto/pii";
 import { decrypt } from "@/lib/crypto/encryption";
-
-const MODEL_ID = "anthropic/claude-sonnet-4-5";
 
 /**
  * 응답 1건을 분석한다.
@@ -147,9 +145,7 @@ export async function analyzeResponse(responseId: string): Promise<void> {
     previousAnalyses,
   });
 
-  // generateObject — Vercel AI Gateway가 anthropic/* 형식을 자동 라우팅
-  const { object } = await generateObject({
-    model: MODEL_ID,
+  const { object, model: modelVersion } = await generateStructured({
     schema: AnalysisSchema,
     system: SYSTEM_PROMPT,
     prompt: userPrompt,
@@ -174,7 +170,7 @@ export async function analyzeResponse(responseId: string): Promise<void> {
         keywords: object.keywords,
         coachingSuggestion: object.coachingSuggestion,
         changeFromLast: object.changeFromLast,
-        modelVersion: MODEL_ID,
+        modelVersion,
       })
       .where(eq(schema.analyses.responseId, row.response.id));
   } else {
@@ -187,7 +183,7 @@ export async function analyzeResponse(responseId: string): Promise<void> {
       keywords: object.keywords,
       coachingSuggestion: object.coachingSuggestion,
       changeFromLast: object.changeFromLast,
-      modelVersion: MODEL_ID,
+      modelVersion,
     });
   }
 

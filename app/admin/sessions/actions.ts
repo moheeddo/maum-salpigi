@@ -85,6 +85,35 @@ export async function closeSession(formData: FormData) {
   revalidatePath("/student/forms");
 }
 
+export async function deleteSessionResponses(formData: FormData) {
+  const { classId } = await requireAdmin();
+  const sessionId = String(formData.get("sessionId") ?? "");
+  if (!sessionId) throw new Error("세션 ID가 없어요.");
+
+  const [sess] = await db
+    .select({ id: schema.sessions.id })
+    .from(schema.sessions)
+    .where(
+      and(
+        eq(schema.sessions.id, sessionId),
+        eq(schema.sessions.classId, classId),
+      ),
+    )
+    .limit(1);
+  if (!sess) throw new Error("세션을 찾을 수 없어요.");
+
+  // analyses·relationships는 FK cascade로 함께 삭제됨. 세션 자체는 유지.
+  await db
+    .delete(schema.responses)
+    .where(eq(schema.responses.sessionId, sess.id));
+
+  revalidatePath("/admin/sessions");
+  revalidatePath("/admin/dashboard");
+  revalidatePath("/admin/insights");
+  revalidatePath("/admin/students");
+  revalidatePath("/student/forms");
+}
+
 export async function reopenSession(formData: FormData) {
   const { classId } = await requireAdmin();
   const sessionId = String(formData.get("sessionId") ?? "");

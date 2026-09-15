@@ -17,7 +17,9 @@ import { Button } from "@/components/ui/button";
 import { SelRadar } from "@/components/sel-radar";
 import { RiskBadge } from "@/components/risk-badge";
 import { TeacherNoteEditor } from "@/components/teacher-note-editor";
-import { reanalyzeResponse } from "./actions";
+import { deleteResponse, reanalyzeResponse } from "./actions";
+import { ConfirmForm } from "@/components/confirm-form";
+import { getRecentSessions } from "@/lib/sessions/manage";
 import { decryptAnswers, decryptName } from "@/lib/crypto/pii";
 import { decrypt } from "@/lib/crypto/encryption";
 
@@ -96,6 +98,11 @@ export default async function StudentDetailPage({
 
   const latestAnalysis = responses.find((r) => r.analysis)?.analysis ?? null;
 
+  const answeredSessionIds = new Set(responses.map((r) => r.session.id));
+  const unansweredSessions = (await getRecentSessions(klass.id, 50)).filter(
+    (s) => s.isOpen && !answeredSessionIds.has(s.id),
+  );
+
   return (
     <AdminShell
       crumbs={[
@@ -140,6 +147,25 @@ export default async function StudentDetailPage({
         <TeacherNoteEditor studentId={student.id} notes={notes} />
       </section>
 
+      {unansweredSessions.length > 0 && (
+        <section>
+          <SectionHeader
+            label="선생님이 대신 입력"
+            description="수기로 받은 응답을 학생 PIN 없이 입력해요"
+          />
+          <div className="flex flex-wrap gap-2">
+            {unansweredSessions.map((s) => (
+              <Link key={s.id} href={`/admin/students/${student.id}/responses/${s.id}`}>
+                <Button variant="outline" size="sm" className="bg-white/70">
+                  ✎ {s.type === "initial" ? "학기초 자기소개" : `${s.monthLabel} 쪽지 상담`}
+                  {" "}입력
+                </Button>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section>
         <SectionHeader
           label="시간순 카르테"
@@ -172,7 +198,7 @@ export default async function StudentDetailPage({
                 return (
                   <article key={r.id} className="space-y-3">
                     {/* 타임라인 헤더 */}
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <div className="w-2.5 h-2.5 rounded-full bg-amber" />
                       <h3 className="font-display text-lg text-ink">
                         {title}
@@ -181,6 +207,26 @@ export default async function StudentDetailPage({
                       <span className="text-xs text-ink-faint tabular">
                         {formatKST(r.submittedAt ?? r.updatedAt)}
                       </span>
+                      <Link href={`/admin/students/${student.id}/responses/${s.id}`}>
+                        <Button variant="ghost" size="sm" className="text-ink-faint hover:text-ink">
+                          ✎ 수정
+                        </Button>
+                      </Link>
+                      <ConfirmForm
+                        action={deleteResponse}
+                        message={`${studentName} 학생의 "${title}" 응답을 삭제할까요?\n\n• 응답 원문·AI 분석·교우관계 기록이 함께 지워져요.\n• 되돌릴 수 없어요.\n• 세션이 열려 있으면 학생이 다시 작성할 수 있어요.`}
+                      >
+                        <input type="hidden" name="responseId" value={r.id} />
+                        <input type="hidden" name="studentId" value={student.id} />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          type="submit"
+                          className="text-ink-faint hover:text-coral"
+                        >
+                          🗑 삭제
+                        </Button>
+                      </ConfirmForm>
                     </div>
 
                     <div className="pl-6 space-y-3">

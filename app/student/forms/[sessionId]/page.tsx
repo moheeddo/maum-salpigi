@@ -10,6 +10,7 @@ import type {
 } from "@/lib/sessions/template";
 import { FormRenderer } from "./form-renderer";
 import { decryptAnswers } from "@/lib/crypto/pii";
+import { autoSaveDraft, submitResponse } from "./actions";
 
 export default async function FormSessionPage({
   params,
@@ -80,6 +81,8 @@ export default async function FormSessionPage({
           }
           initialAnswers={initialAnswers}
           alreadySubmitted={alreadySubmitted}
+          submitAction={submitResponse}
+          saveDraftAction={autoSaveDraft}
         />
       </div>
     </main>
