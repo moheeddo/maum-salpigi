@@ -21,16 +21,12 @@ const UNCOMF_COLOR = "oklch(0.65 0.16 25)"; // 빨강 = 불편함
  * 학급 교우관계 SVG 그래프.
  * - 노드(학생)를 원형 배치
  * - 좋아함 = 파란 실선 화살표, 불편함 = 빨간 점선 화살표 (방향: 누가 → 누구를)
+ * - 노드 색은 "받은" 표 기준: 불편함 받음 = 빨강(우선), 좋아함 받음 = 파랑, 받은 표 없음 = 흰색/회색
  * - 3명 이상에게 좋아함 받은 학생(인기) / 불편함 받은 학생(관심 필요)을 노드 강조 + 하단 목록으로 표시
  * - 노드 호버 시 해당 학생의 관계만 강조, 클릭 → 학생 카르테로 이동
  */
 export function RelationshipGraph({ data }: Props) {
   const [focusId, setFocusId] = useState<string | null>(null);
-
-  const isolatedSet = useMemo(
-    () => new Set(data.isolatedIds),
-    [data.isolatedIds],
-  );
 
   // 3명 이상에게 좋아함 받은 학생 (받은 수 내림차순)
   const popular = useMemo(
@@ -86,6 +82,20 @@ export function RelationshipGraph({ data }: Props) {
         <span className="flex items-center gap-1.5">
           <span
             className="inline-block w-3.5 h-3.5 rounded-full"
+            style={{ background: "oklch(0.97 0.03 250)", boxShadow: `0 0 0 1.5px ${CLOSE_COLOR}` }}
+          />
+          좋아함 받음
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span
+            className="inline-block w-3.5 h-3.5 rounded-full"
+            style={{ background: "oklch(0.97 0.04 25)", boxShadow: `0 0 0 1.5px ${UNCOMF_COLOR}` }}
+          />
+          불편함 받음
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span
+            className="inline-block w-3.5 h-3.5 rounded-full"
             style={{
               background: "oklch(0.92 0.08 250)",
               boxShadow: `0 0 0 2px ${CLOSE_COLOR}`,
@@ -102,10 +112,6 @@ export function RelationshipGraph({ data }: Props) {
             }}
           />
           여러 명이 불편 (3+)
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block w-3 h-3 rounded-full bg-amber/50 ring-1 ring-amber" />
-          관계 신호 약함
         </span>
       </div>
 
@@ -195,34 +201,28 @@ export function RelationshipGraph({ data }: Props) {
 
           {/* 노드 */}
           {data.nodes.map((n) => {
-            const isolated = isolatedSet.has(n.id);
             const popularNode = n.closeIn >= POPULAR_MIN;
             const dislikedNode = n.uncomfortableIn >= DISLIKE_MIN;
-            const hasUncomfortable =
-              n.uncomfortableIn > 0 || n.uncomfortableOut > 0;
+            const receivedUncomf = n.uncomfortableIn > 0;
+            const receivedClose = n.closeIn > 0;
             const isFocused = focusId === n.id;
             const dim = focusId !== null && focusId !== n.id;
 
-            // 채움 색
-            const fill = isolated
-              ? "oklch(0.96 0.07 80)"
-              : dislikedNode
+            // 받은 표 기준 — 불편함(빨강) 우선, 다음 좋아함(파랑), 없으면 흰색/회색
+            const fill = dislikedNode
               ? "oklch(0.95 0.06 25)"
+              : receivedUncomf
+              ? "oklch(0.97 0.04 25)"
               : popularNode
               ? "oklch(0.95 0.07 250)"
-              : hasUncomfortable
-              ? "oklch(0.97 0.05 25)"
-              : "oklch(0.98 0.02 250)";
-            // 테두리 색 — 관심 필요(빨강) 우선, 다음 인기(파랑)
-            const stroke = dislikedNode
+              : receivedClose
+              ? "oklch(0.97 0.03 250)"
+              : "oklch(0.99 0 0)";
+            const stroke = receivedUncomf
               ? UNCOMF_COLOR
-              : popularNode
+              : receivedClose
               ? CLOSE_COLOR
-              : isolated
-              ? "oklch(0.74 0.14 75)"
-              : hasUncomfortable
-              ? UNCOMF_COLOR
-              : "oklch(0.55 0.12 250)";
+              : "oklch(0.75 0 0)";
             const emphasized = popularNode || dislikedNode;
             const strokeWidth = emphasized
               ? isFocused
@@ -281,7 +281,7 @@ export function RelationshipGraph({ data }: Props) {
                       stroke="white"
                       strokeWidth="1.5"
                     >
-                      <title>{n.closeIn}명에게 좋아하는 친구로 꼽힘</title>
+                      <title>{`${n.closeIn}명에게 좋아하는 친구로 꼽힘`}</title>
                     </circle>
                     <text
                       x={n.x + 15}
@@ -307,7 +307,7 @@ export function RelationshipGraph({ data }: Props) {
                       stroke="white"
                       strokeWidth="1.5"
                     >
-                      <title>{n.uncomfortableIn}명에게 불편한 관계로 꼽힘</title>
+                      <title>{`${n.uncomfortableIn}명에게 불편한 관계로 꼽힘`}</title>
                     </circle>
                     <text
                       x={n.x + 15}
