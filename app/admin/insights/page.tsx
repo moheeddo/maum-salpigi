@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/auth/session";
 import { getClassSingleton } from "@/lib/auth/class";
+import Link from "next/link";
 import {
   getRelationshipGraph,
-  getLatestRelationshipMonth,
+  getRelationshipMonths,
 } from "@/lib/dashboard/relationships";
+import { monthName } from "@/lib/sessions/months";
 import {
   getClassSelAverage,
   getKeywordTrend,
@@ -25,16 +27,28 @@ export default async function InsightsPage({
   const klass = await getClassSingleton();
   if (!klass) redirect("/admin/setup/init");
 
+  // ?month=2026-09 → 그 달 / ?month=all → 모든 달 종합 / 없거나 모르는 달 → 가장 최근 달
   const params = await searchParams;
-  const requestedMonth = params.month;
-  const latestMonth = await getLatestRelationshipMonth(klass.id);
-  const targetMonth = requestedMonth ?? latestMonth ?? undefined;
+  const months = await getRelationshipMonths(klass.id);
+  const isAll = params.month === "all";
+  const targetMonth = isAll
+    ? undefined
+    : params.month && months.includes(params.month)
+      ? params.month
+      : months[0];
+  const viewLabel = targetMonth ? monthName(targetMonth) : "종합";
 
   const [graph, classAverage, keywords] = await Promise.all([
     getRelationshipGraph(klass.id, targetMonth),
     getClassSelAverage(klass.id),
     getKeywordTrend(klass.id, targetMonth),
   ]);
+
+  const tabs = [
+    { key: "all", label: "종합", sub: months.length > 1 ? `${months.length}개월` : null },
+    ...[...months].reverse().map((m) => ({ key: m, label: monthName(m), sub: null })),
+  ];
+  const activeKey = targetMonth ?? "all";
 
   return (
     <AdminShell
@@ -48,10 +62,43 @@ export default async function InsightsPage({
       <section>
         <SectionHeader
           label="교우관계 네트워크"
-          description="응답에서 언급된 친한·불편한 관계를 시각화"
-          right={targetMonth && <MetaChip>{targetMonth}</MetaChip>}
+          description={
+            targetMonth
+              ? `${viewLabel} 응답에서 언급된 친한·불편한 관계`
+              : "모든 달을 합친 관계 — 여러 달 반복된 관계일수록 굵게"
+          }
         />
-        <GlassCard className="p-3 sm:p-5">
+        <GlassCard className="p-3 sm:p-5 space-y-4">
+          {months.length > 0 && (
+            <nav
+              aria-label="교우관계 보기 기간"
+              className="flex gap-1 overflow-x-auto rounded-2xl bg-haze/70 p-1 [scrollbar-width:none]"
+            >
+              {tabs.map((t) => {
+                const active = t.key === activeKey;
+                return (
+                  <Link
+                    key={t.key}
+                    href={`/admin/insights?month=${t.key}`}
+                    scroll={false}
+                    aria-current={active ? "page" : undefined}
+                    className={`shrink-0 rounded-xl px-3.5 py-1.5 text-sm transition-all ${
+                      active
+                        ? "bg-white text-ink shadow-sm"
+                        : "text-ink-faint hover:text-ink hover:bg-white/50"
+                    }`}
+                  >
+                    {t.label}
+                    {t.sub && (
+                      <span className={`ml-1.5 text-[11px] tabular ${active ? "text-ink-faint" : "text-ink-faint/70"}`}>
+                        {t.sub}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
           <RelationshipGraph data={graph} />
         </GlassCard>
       </section>
@@ -90,7 +137,7 @@ export default async function InsightsPage({
         <GlassCard className="p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-base text-ink">키워드 트렌드</h3>
-            {targetMonth && <MetaChip>{targetMonth}</MetaChip>}
+            <MetaChip>{targetMonth ? viewLabel : "최근 응답 50건"}</MetaChip>
           </div>
           <KeywordCloud items={keywords} />
         </GlassCard>

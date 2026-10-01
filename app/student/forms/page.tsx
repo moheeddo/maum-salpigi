@@ -3,10 +3,8 @@ import Link from "next/link";
 import { and, eq, inArray } from "drizzle-orm";
 import { getStudentSession } from "@/lib/auth/session";
 import { db, schema } from "@/lib/db/client";
-import {
-  getActiveInitialSession,
-  getActiveMonthlySession,
-} from "@/lib/sessions/manage";
+import { currentMonthLabel, getOpenSessions } from "@/lib/sessions/manage";
+import { monthName } from "@/lib/sessions/months";
 import { GlassCard } from "@/components/glass-card";
 import { Button } from "@/components/ui/button";
 import { logoutStudent } from "../actions";
@@ -24,14 +22,9 @@ export default async function StudentFormsPage() {
 
   if (!student) redirect("/student");
 
-  const [activeInitial, activeMonthly] = await Promise.all([
-    getActiveInitialSession(session.classId),
-    getActiveMonthlySession(session.classId),
-  ]);
-
-  const activeSessions = [activeInitial, activeMonthly].filter(
-    (s): s is NonNullable<typeof s> => s !== null,
-  );
+  // 학기초 + 열린 월별 전부 (지난 달 보충으로 두 달이 함께 열릴 수 있음)
+  const activeSessions = await getOpenSessions(session.classId);
+  const thisMonth = currentMonthLabel();
 
   const myResponses =
     activeSessions.length > 0
@@ -65,8 +58,13 @@ export default async function StudentFormsPage() {
       title:
         s.type === "initial"
           ? "선생님께만 들려드리는 나의 이야기"
-          : `${s.monthLabel} 쪽지 상담`,
-      sub: s.type === "initial" ? "학기초 자기소개 · 22문항" : "이번 달 쪽지상담 · 10문항",
+          : `${monthName(s.monthLabel)} 쪽지 상담`,
+      sub:
+        s.type === "initial"
+          ? "학기초 자기소개 · 22문항"
+          : s.monthLabel === thisMonth
+            ? "이번 달 쪽지상담"
+            : `${monthName(s.monthLabel)}을 떠올리며 쓰는 쪽지상담`,
       state: !r ? "todo" : r.isDraft ? "draft" : "done",
     };
   });

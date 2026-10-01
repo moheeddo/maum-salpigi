@@ -8,7 +8,7 @@ import type {
   InitialQuestions,
   MonthlyQuestions,
 } from "@/lib/sessions/template";
-import { flattenQuestions } from "@/lib/sessions/template";
+import { filledFriends, flattenQuestions } from "@/lib/sessions/template";
 import type { SelScores } from "@/lib/ai/schemas";
 import Link from "next/link";
 import { AdminShell, MetaChip, SectionHeader } from "@/components/admin-shell";
@@ -392,6 +392,25 @@ export default async function StudentDetailPage({
                                           ({ans}/{question.max ?? 5})
                                         </span>
                                       </>
+                                    ) : (
+                                      <span className="text-ink-faint">미응답</span>
+                                    )
+                                  ) : question.type === "friends" ? (
+                                    filledFriends(ans).length > 0 ? (
+                                      <span className="block space-y-1 mt-1">
+                                        {filledFriends(ans).map((f, fi) => (
+                                          <span key={fi} className="flex gap-2">
+                                            <span className="shrink-0 font-medium">
+                                              {f.name}
+                                            </span>
+                                            <span className="text-ink-soft">
+                                              {f.reason || (
+                                                <span className="text-ink-faint">이유 없음</span>
+                                              )}
+                                            </span>
+                                          </span>
+                                        ))}
+                                      </span>
                                     ) : (
                                       <span className="text-ink-faint">미응답</span>
                                     )

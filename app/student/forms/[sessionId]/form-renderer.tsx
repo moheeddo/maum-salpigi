@@ -3,13 +3,22 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import type {
   AnswerMap,
+  FriendEntry,
   InitialQuestions,
   MonthlyQuestions,
+  Question,
 } from "@/lib/sessions/template";
-import { flattenQuestions } from "@/lib/sessions/template";
+import {
+  FRIENDS_MAX,
+  FRIEND_NAME_MAX,
+  flattenQuestions,
+  isAnswered,
+  parseFriends,
+} from "@/lib/sessions/template";
 import { GlassCard } from "@/components/glass-card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 
 type Props = {
   sessionId: string;
@@ -93,8 +102,8 @@ export function FormRenderer({
     });
   };
 
-  const filledCount = Object.values(answers).filter((v) =>
-    typeof v === "string" ? v.trim().length > 0 : typeof v === "number" && v > 0,
+  const filledCount = flat.filter(({ key, question }) =>
+    isAnswered(question, answers[key]),
   ).length;
   const progressPct = Math.round((filledCount / flat.length) * 100);
 
@@ -232,7 +241,7 @@ function QuestionItem({
   disabled,
 }: {
   questionKey: string;
-  question: { number: number; question: string; type?: "rating" | "text"; max?: number };
+  question: Question;
   value: string | number | undefined;
   onChange: (key: string, value: string | number) => void;
   disabled: boolean;
@@ -255,6 +264,13 @@ function QuestionItem({
         <StarRating
           max={question.max ?? 5}
           value={typeof value === "number" ? value : 0}
+          onChange={(v) => onChange(questionKey, v)}
+          disabled={disabled}
+        />
+      ) : question.type === "friends" ? (
+        <FriendsInput
+          max={question.max ?? FRIENDS_MAX}
+          value={value}
           onChange={(v) => onChange(questionKey, v)}
           disabled={disabled}
         />
@@ -317,6 +333,188 @@ function StarRating({
           {value}<span className="text-ink-faint">/{max}</span>
         </span>
       )}
+    </div>
+  );
+}
+
+/** 이름 칸에 두 명을 이어 적을 때 쓰는 구분자 (띄어쓰기 포함) */
+const NAME_SEPARATOR = /[\s,，、/·&+]/;
+const NAME_SEPARATORS = /[\s,，、/·&+]+/;
+
+/**
+ * 친구 이름 + 이유를 한 쌍씩 적는 입력. "+ 친구 더 적기"로 최대 max명까지.
+ * 값은 [{name, reason}] JSON 문자열 — 빈 칸도 그대로 저장해 쓰던 줄이 사라지지 않게 한다.
+ */
+function FriendsInput({
+  max,
+  value,
+  onChange,
+  disabled,
+}: {
+  max: number;
+  value: string | number | undefined;
+  onChange: (v: string) => void;
+  disabled: boolean;
+}) {
+  const parsed = parseFriends(value).slice(0, max);
+  const entries: FriendEntry[] = parsed.length > 0 ? parsed : [{ name: "", reason: "" }];
+  const nameRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const focusIndex = useRef<number | null>(null);
+  // 이름 칸에 쉼표·띄어쓰기 등을 넣으려 하면 받지 않고 "한 칸에 한 명" 안내를 띄운다
+  const [warnIndex, setWarnIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (focusIndex.current === null) return;
+    nameRefs.current[focusIndex.current]?.focus();
+    focusIndex.current = null;
+  }, [entries.length]);
+
+  const commit = (next: FriendEntry[]) => onChange(JSON.stringify(next));
+
+  const update = (i: number, patch: Partial<FriendEntry>) =>
+    commit(entries.map((e, j) => (j === i ? { ...e, ...patch } : e)));
+
+  const add = () => {
+    if (entries.length >= max) return;
+    focusIndex.current = entries.length;
+    commit([...entries, { name: "", reason: "" }]);
+  };
+
+  /**
+   * 이름 칸 입력. 한 칸엔 한 명만:
+   * - "김 민수"처럼 성 한 글자 뒤 띄어쓰기는 붙여서 받는다
+   * - "민수," / "민수 " 처럼 이름 뒤 구분자를 치면 다음 칸을 만들어 커서를 옮긴다 ("민수,지호" → 두 칸)
+   * - 이미 max명이면 구분자는 버리고 안내만 띄운다
+   */
+  const changeName = (i: number, raw: string) => {
+    const v = raw.replace(/^(\S)\s+/, "$1");
+    if (!NAME_SEPARATOR.test(v)) {
+      if (warnIndex === i) setWarnIndex(null);
+      update(i, { name: v });
+      return;
+    }
+    const [head, ...tail] = v.split(NAME_SEPARATORS);
+    const first = head.slice(0, FRIEND_NAME_MAX);
+    if (!first) return; // 맨 앞 구분자는 무시
+    const room = max - entries.length;
+    if (room <= 0) {
+      setWarnIndex(i);
+      update(i, { name: first });
+      return;
+    }
+    const named = tail.filter(Boolean);
+    const moved = (named.length > 0 ? named : [""])
+      .slice(0, room)
+      .map((name) => ({ name: name.slice(0, FRIEND_NAME_MAX), reason: "" }));
+    setWarnIndex(null);
+    focusIndex.current = i + moved.length;
+    commit([
+      ...entries.slice(0, i),
+      { ...entries[i], name: first },
+      ...moved,
+      ...entries.slice(i + 1),
+    ]);
+  };
+
+  const remove = (i: number) => {
+    setWarnIndex(null);
+    const next = entries.filter((_, j) => j !== i);
+    commit(next.length > 0 ? next : [{ name: "", reason: "" }]);
+  };
+
+  return (
+    <div className="space-y-2.5">
+      <ol className="space-y-2.5">
+        {entries.map((e, i) => (
+          <li
+            key={i}
+            className="animate-rise relative rounded-2xl border border-ink/8 bg-white/55 p-3 pl-11 shadow-[0_1px_0_oklch(1_0_0/0.8)_inset] transition-colors focus-within:border-amber/60 focus-within:bg-white/85"
+          >
+            <span
+              aria-hidden
+              className="absolute left-3 top-3.5 grid h-6 w-6 place-items-center rounded-full bg-amber-soft text-[11px] tabular text-[oklch(0.45_0.13_70)]"
+            >
+              {i + 1}
+            </span>
+
+            {entries.length > 1 && !disabled && (
+              <button
+                type="button"
+                onClick={() => remove(i)}
+                aria-label={`${i + 1}번째 친구 지우기`}
+                className="absolute right-2 top-2.5 grid h-8 w-8 place-items-center rounded-full text-ink-faint transition-colors hover:bg-coral/10 hover:text-coral"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            )}
+
+            <div className="space-y-2">
+              <label className="flex items-center gap-2.5 pr-8">
+                <span className="w-7 shrink-0 text-xs text-ink-soft">이름</span>
+                <Input
+                  ref={(el) => {
+                    nameRefs.current[i] = el;
+                  }}
+                  value={e.name}
+                  onChange={(ev) => changeName(i, ev.target.value)}
+                  aria-describedby={warnIndex === i ? `friend-warn-${i}` : undefined}
+                  disabled={disabled}
+                  placeholder="성과 이름 (한 명)"
+                  autoComplete="off"
+                  enterKeyHint="next"
+                  maxLength={FRIEND_NAME_MAX}
+                  className="h-10 rounded-lg border-ink/10 bg-white/70 focus-visible:bg-white placeholder:text-ink-faint/60"
+                />
+              </label>
+              {warnIndex === i && (
+                <p
+                  id={`friend-warn-${i}`}
+                  role="status"
+                  className="animate-rise pl-[2.375rem] text-[12px] leading-snug text-[oklch(0.45_0.13_70)]"
+                >
+                  한 칸에 한 명만 적어요. 친구는 최대 {max}명까지예요.
+                </p>
+              )}
+              <label className="flex items-start gap-2.5">
+                <span className="w-7 shrink-0 pt-2.5 text-xs text-ink-soft">이유</span>
+                <Textarea
+                  value={e.reason}
+                  onChange={(ev) => update(i, { reason: ev.target.value })}
+                  disabled={disabled}
+                  rows={2}
+                  placeholder="왜 그런지 적어요"
+                  className="min-h-14 resize-none rounded-lg border-ink/10 bg-white/70 focus-visible:bg-white placeholder:text-ink-faint/60"
+                />
+              </label>
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      {!disabled &&
+        (entries.length < max ? (
+          <button
+            type="button"
+            onClick={add}
+            className="group flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-ink/20 text-sm text-ink-soft transition-all hover:border-amber hover:bg-amber-soft/40 hover:text-ink active:scale-[0.99]"
+          >
+            <span className="grid h-5 w-5 place-items-center rounded-full bg-ink/8 text-ink-soft transition-colors group-hover:bg-amber group-hover:text-white">
+              <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </span>
+            친구 더 적기
+            <span className="tabular text-[11px] text-ink-faint">
+              {entries.length}/{max}
+            </span>
+          </button>
+        ) : (
+          <p className="text-center text-[11px] text-ink-faint">
+            최대 {max}명까지 적을 수 있어요
+          </p>
+        ))}
     </div>
   );
 }

@@ -4,10 +4,8 @@ import { asc, eq, sql } from "drizzle-orm";
 import { getAdminSession } from "@/lib/auth/session";
 import { getClassSingleton } from "@/lib/auth/class";
 import { db, schema } from "@/lib/db/client";
-import {
-  getActiveInitialSession,
-  getActiveMonthlySession,
-} from "@/lib/sessions/manage";
+import { getOpenSessions } from "@/lib/sessions/manage";
+import { monthName } from "@/lib/sessions/months";
 import { AdminShell, MetaChip } from "@/components/admin-shell";
 import { GlassCard } from "@/components/glass-card";
 import { decryptStudents } from "@/lib/crypto/pii";
@@ -18,20 +16,17 @@ export default async function StudentsListPage() {
   const klass = await getClassSingleton();
   if (!klass) redirect("/admin/setup/init");
 
-  const [studentsRaw, activeInitial, activeMonthly] = await Promise.all([
+  const [studentsRaw, openSessions] = await Promise.all([
     db
       .select()
       .from(schema.students)
       .where(eq(schema.students.classId, klass.id))
       .orderBy(asc(schema.students.classNumber)),
-    getActiveInitialSession(klass.id),
-    getActiveMonthlySession(klass.id),
+    getOpenSessions(klass.id),
   ]);
   const students = decryptStudents(studentsRaw);
 
-  const activeIds = [activeInitial?.id, activeMonthly?.id].filter(
-    Boolean,
-  ) as string[];
+  const activeIds = openSessions.map((s) => s.id);
 
   const responseRows =
     activeIds.length > 0
@@ -56,13 +51,10 @@ export default async function StudentsListPage() {
     responseMap.get(r.studentId)!.set(r.sessionId, r.isDraft);
   }
 
-  const sessionLabels: { id: string; label: string }[] = [];
-  if (activeInitial) sessionLabels.push({ id: activeInitial.id, label: "학기초" });
-  if (activeMonthly)
-    sessionLabels.push({
-      id: activeMonthly.id,
-      label: activeMonthly.monthLabel ?? "이번달",
-    });
+  const sessionLabels = openSessions.map((s) => ({
+    id: s.id,
+    label: s.type === "initial" ? "학기초" : monthName(s.monthLabel) || "이번달",
+  }));
 
   return (
     <AdminShell

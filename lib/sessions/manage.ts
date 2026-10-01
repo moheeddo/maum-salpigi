@@ -1,13 +1,7 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db/client";
 
-/** YYYY-MM 형식 (KST 기준) */
-export function currentMonthLabel(date: Date = new Date()): string {
-  const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
-  const y = kst.getUTCFullYear();
-  const m = String(kst.getUTCMonth() + 1).padStart(2, "0");
-  return `${y}-${m}`;
-}
+export { currentMonthLabel, selectableMonths } from "./months";
 
 export async function getActiveInitialSession(classId: string) {
   const [s] = await db
@@ -25,6 +19,7 @@ export async function getActiveInitialSession(classId: string) {
   return s ?? null;
 }
 
+/** 열린 월별 세션이 여럿이면(지난 달 보충 등) 가장 최근 달을 대표로 */
 export async function getActiveMonthlySession(classId: string) {
   const [s] = await db
     .select()
@@ -36,9 +31,27 @@ export async function getActiveMonthlySession(classId: string) {
         eq(schema.sessions.isOpen, true),
       ),
     )
-    .orderBy(desc(schema.sessions.openedAt))
+    .orderBy(desc(schema.sessions.monthLabel), desc(schema.sessions.openedAt))
     .limit(1);
   return s ?? null;
+}
+
+/** 열린 세션 전부 — 학기초 먼저, 월별은 최근 달부터 */
+export async function getOpenSessions(classId: string) {
+  const rows = await db
+    .select()
+    .from(schema.sessions)
+    .where(
+      and(
+        eq(schema.sessions.classId, classId),
+        eq(schema.sessions.isOpen, true),
+      ),
+    )
+    .orderBy(desc(schema.sessions.openedAt));
+  return rows.sort((a, b) => {
+    if (a.type !== b.type) return a.type === "initial" ? -1 : 1;
+    return (b.monthLabel ?? "").localeCompare(a.monthLabel ?? "");
+  });
 }
 
 export async function getRecentSessions(classId: string, limit = 12) {
@@ -50,11 +63,13 @@ export async function getRecentSessions(classId: string, limit = 12) {
     .limit(limit);
 }
 
+/** 같은 type의 양식이 여러 버전이면 최신본 (응답이 달린 옛 버전은 지난 세션용으로 보존됨) */
 export async function getSurveyTemplate(type: "initial" | "monthly") {
   const [t] = await db
     .select()
     .from(schema.surveyTemplates)
     .where(eq(schema.surveyTemplates.type, type))
+    .orderBy(desc(schema.surveyTemplates.createdAt))
     .limit(1);
   return t ?? null;
 }

@@ -1,5 +1,5 @@
 import { redirect, notFound } from "next/navigation";
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import Link from "next/link";
 import { getAdminSession } from "@/lib/auth/session";
 import { getClassSingleton } from "@/lib/auth/class";
@@ -32,6 +32,7 @@ export default async function TemplateEditPage({
     .select()
     .from(schema.surveyTemplates)
     .where(eq(schema.surveyTemplates.type, t))
+    .orderBy(desc(schema.surveyTemplates.createdAt))
     .limit(1);
 
   const [responseStats] = tmpl
@@ -71,13 +72,12 @@ export default async function TemplateEditPage({
       {hasResponses && (
         <GlassCard tone="amber" className="p-4">
           <p className="text-sm text-[oklch(0.4_0.13_70)] leading-relaxed">
-            ⚠️ 이 양식에는 이미{" "}
+            이 양식으로 이미{" "}
             <strong>
               제출 {responseStats?.submitted ?? 0}건 · 작성중 {responseStats?.draft ?? 0}건
             </strong>
-            의 응답이 있어요. 질문을 추가·삭제하거나 순서를 바꾸면 기존 응답의
-            질문 매칭이 달라질 수 있어요. 가능하면 <strong>제목 수정</strong>이나{" "}
-            <strong>질문 문구만 다듬는</strong> 정도로 사용해주세요.
+            의 응답을 받았어요. 저장해도 <strong>그 응답들은 지금 양식 그대로 보존</strong>되고,
+            바뀐 양식은 <strong>아직 응답이 없는 세션과 앞으로 여는 세션</strong>부터 적용돼요.
           </p>
         </GlassCard>
       )}

@@ -8,6 +8,8 @@ import type {
   InitialQuestions,
   MonthlyQuestions,
 } from "@/lib/sessions/template";
+import { monthName } from "@/lib/sessions/months";
+import { currentMonthLabel } from "@/lib/sessions/manage";
 import { FormRenderer } from "./form-renderer";
 import { decryptAnswers } from "@/lib/crypto/pii";
 import { autoSaveDraft, submitResponse } from "./actions";
@@ -61,7 +63,12 @@ export default async function FormSessionPage({
   const title =
     sess.type === "initial"
       ? template.title
-      : `${sess.monthLabel} 쪽지 상담`;
+      : `${monthName(sess.monthLabel)} 쪽지 상담`;
+  // 지난 달 쪽지상담을 나중에 받는 경우 — 질문의 "이번 달"이 그 달임을 알려준다
+  const pastMonthHint =
+    sess.type === "monthly" && sess.monthLabel && sess.monthLabel !== currentMonthLabel()
+      ? `${monthName(sess.monthLabel)} 이야기예요. 질문의 “이번 달”은 ${monthName(sess.monthLabel)}을 말해요. 자동으로 저장돼요.`
+      : undefined;
 
   return (
     <main className="flex-1 px-6 py-6">
@@ -83,6 +90,7 @@ export default async function FormSessionPage({
           alreadySubmitted={alreadySubmitted}
           submitAction={submitResponse}
           saveDraftAction={autoSaveDraft}
+          hint={pastMonthHint}
         />
       </div>
     </main>

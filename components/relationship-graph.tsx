@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { GraphData } from "@/lib/dashboard/relationships";
+import { monthName } from "@/lib/sessions/months";
 
 type Props = {
   data: GraphData;
@@ -27,6 +28,8 @@ const UNCOMF_COLOR = "oklch(0.65 0.16 25)"; // 빨강 = 불편함
  */
 export function RelationshipGraph({ data }: Props) {
   const [focusId, setFocusId] = useState<string | null>(null);
+  // 종합 보기 — 여러 달이 겹치면 반복된 관계를 굵게
+  const aggregate = data.monthLabel === null && data.monthCount > 1;
 
   // 3명 이상에게 좋아함 받은 학생 (받은 수 내림차순)
   const popular = useMemo(
@@ -113,6 +116,14 @@ export function RelationshipGraph({ data }: Props) {
           />
           여러 명이 불편 (3+)
         </span>
+        {aggregate && (
+          <span className="flex items-center gap-1.5">
+            <svg width="24" height="8" aria-hidden>
+              <line x1="0" y1="4" x2="24" y2="4" stroke="oklch(0.55 0.03 250)" strokeWidth="4" strokeLinecap="round" />
+            </svg>
+            굵을수록 여러 달 반복
+          </span>
+        )}
       </div>
 
       <div className="rounded-2xl bg-white/40 ring-1 ring-ink/5 overflow-x-auto overflow-y-hidden -mx-1 sm:mx-0">
@@ -131,8 +142,9 @@ export function RelationshipGraph({ data }: Props) {
               viewBox="0 0 10 10"
               refX="9"
               refY="5"
-              markerWidth="6"
-              markerHeight="6"
+              markerUnits="userSpaceOnUse"
+              markerWidth="10"
+              markerHeight="10"
               orient="auto"
             >
               <path d="M0,0 L10,5 L0,10 z" fill={CLOSE_COLOR} />
@@ -142,8 +154,9 @@ export function RelationshipGraph({ data }: Props) {
               viewBox="0 0 10 10"
               refX="9"
               refY="5"
-              markerWidth="6"
-              markerHeight="6"
+              markerUnits="userSpaceOnUse"
+              markerWidth="10"
+              markerHeight="10"
               orient="auto"
             >
               <path d="M0,0 L10,5 L0,10 z" fill={UNCOMF_COLOR} />
@@ -157,9 +170,20 @@ export function RelationshipGraph({ data }: Props) {
             if (!from || !to) return null;
 
             const involved = !focusId || focusId === e.from || focusId === e.to;
-            const opacity = focusId ? (involved ? 0.9 : 0.05) : 0.45;
+            const repeat = aggregate ? e.months.length : 1;
+            const opacity = focusId
+              ? involved
+                ? 0.9
+                : 0.05
+              : aggregate
+                ? repeat > 1
+                  ? 0.7
+                  : 0.3
+                : 0.45;
             const isClose = e.sentiment === "close";
             const stroke = isClose ? CLOSE_COLOR : UNCOMF_COLOR;
+            const width =
+              (involved ? 1.8 : 1.2) + Math.min(repeat - 1, 3) * 1.1;
 
             // 노드 경계에서 시작/끝 (화살촉이 원에 가려지지 않도록)
             const dx = to.x - from.x;
@@ -185,7 +209,8 @@ export function RelationshipGraph({ data }: Props) {
                 d={`M ${startX} ${startY} Q ${cx} ${cy} ${endX} ${endY}`}
                 fill="none"
                 stroke={stroke}
-                strokeWidth={involved ? 1.8 : 1.2}
+                strokeWidth={width}
+                strokeLinecap="round"
                 strokeOpacity={opacity}
                 strokeDasharray={isClose ? undefined : "4 3"}
                 markerEnd={
@@ -195,7 +220,13 @@ export function RelationshipGraph({ data }: Props) {
                       : "url(#arrow-uncomf)"
                     : undefined
                 }
-              />
+              >
+                <title>
+                  {`${from.classNumber}번 ${from.name} → ${to.classNumber}번 ${to.name} · ${
+                    isClose ? "좋아함" : "불편함"
+                  } · ${e.months.map(monthName).join(", ")}`}
+                </title>
+              </path>
             );
           })}
 
@@ -342,7 +373,9 @@ export function RelationshipGraph({ data }: Props) {
                 💙 친구들이 많이 좋아하는 학생 ({popular.length}명)
               </p>
               <p className="text-xs text-[oklch(0.45_0.1_250)] leading-relaxed">
-                3명 이상이 친한 친구로 꼽았어요.
+                {aggregate
+                  ? "모든 달을 합쳐 서로 다른 친구 3명 이상이 친한 친구로 꼽았어요."
+                  : "3명 이상이 친한 친구로 꼽았어요."}
               </p>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {popular.map((n) => (
@@ -374,8 +407,9 @@ export function RelationshipGraph({ data }: Props) {
                 🧡 여러 친구가 불편해하는 학생 ({disliked.length}명)
               </p>
               <p className="text-xs text-[oklch(0.48_0.12_28)] leading-relaxed">
-                3명 이상이 불편한 관계로 꼽았어요. 낙인이 아닌 신호로 보고, 다음
-                달 응답과 함께 따로 살펴봐 주세요.
+                {aggregate
+                  ? "모든 달을 합쳐 서로 다른 친구 3명 이상이 불편한 관계로 꼽았어요. 낙인이 아닌 신호로 보고, 달별 보기에서 언제부터인지 함께 살펴봐 주세요."
+                  : "3명 이상이 불편한 관계로 꼽았어요. 낙인이 아닌 신호로 보고, 다음 달 응답과 함께 따로 살펴봐 주세요."}
               </p>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {disliked.map((n) => (
@@ -404,8 +438,9 @@ export function RelationshipGraph({ data }: Props) {
               관계 신호가 약한 학생 ({data.isolatedIds.length}명)
             </p>
             <p className="text-xs text-[oklch(0.45_0.12_70)] leading-relaxed">
-              친한 친구로 언급되지도, 언급하지도 않은 학생. 실제 고립이 아닐 수
-              있으니 다음 달 응답을 함께 살펴봐주세요.
+              {aggregate
+                ? "모든 달을 통틀어 친한 친구로 언급되지도, 언급하지도 않은 학생. 실제 고립이 아닐 수 있으니 직접 살펴봐주세요."
+                : "친한 친구로 언급되지도, 언급하지도 않은 학생. 실제 고립이 아닐 수 있으니 다음 달 응답을 함께 살펴봐주세요."}
             </p>
             <div className="flex flex-wrap gap-1.5 pt-1">
               {data.nodes

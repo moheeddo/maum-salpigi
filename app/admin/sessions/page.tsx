@@ -5,17 +5,19 @@ import { getClassSingleton } from "@/lib/auth/class";
 import { db, schema } from "@/lib/db/client";
 import {
   getActiveInitialSession,
-  getActiveMonthlySession,
   getRecentSessions,
-  currentMonthLabel,
+  selectableMonths,
 } from "@/lib/sessions/manage";
+import { monthName } from "@/lib/sessions/months";
 import {
   openInitialSession,
   openMonthlySession,
   closeSession,
   reopenSession,
   deleteSessionResponses,
+  deleteSession,
 } from "./actions";
+import { MonthlyOpener, type MonthOption } from "./monthly-opener";
 import { ConfirmForm } from "@/components/confirm-form";
 import { AdminShell, SectionHeader, MetaChip } from "@/components/admin-shell";
 import { GlassCard } from "@/components/glass-card";
@@ -34,10 +36,9 @@ export default async function SessionsPage() {
   const klass = await getClassSingleton();
   if (!klass) redirect("/admin/setup/init");
 
-  const [activeInitial, activeMonthly, recent, totalStudents] = await Promise.all([
+  const [activeInitial, recent, totalStudents] = await Promise.all([
     getActiveInitialSession(klass.id),
-    getActiveMonthlySession(klass.id),
-    getRecentSessions(klass.id),
+    getRecentSessions(klass.id, 50),
     db
       .select({ count: sql<number>`count(*)::int` })
       .from(schema.students)
@@ -66,7 +67,28 @@ export default async function SessionsPage() {
     }
   }
 
-  const monthLabel = currentMonthLabel();
+  // 월 칩: 학년도 3월 → 이번 달. 같은 달 세션이 여럿이면 열린 것 우선, 그다음 최신.
+  const monthly = recent.filter((s) => s.type === "monthly");
+  const monthOptions: MonthOption[] = selectableMonths(klass.schoolYear)
+    .reverse()
+    .map((label, i, arr) => {
+      const matches = monthly.filter((s) => s.monthLabel === label);
+      const pick = matches.find((s) => s.isOpen) ?? matches[0];
+      return {
+        label,
+        isCurrent: i === arr.length - 1,
+        session: pick
+          ? {
+              id: pick.id,
+              isOpen: pick.isOpen,
+              submitted: sessionStats.get(pick.id)?.submitted ?? 0,
+            }
+          : null,
+      };
+    });
+  const openMonthly = monthly
+    .filter((s) => s.isOpen)
+    .sort((a, b) => (a.monthLabel ?? "").localeCompare(b.monthLabel ?? ""));
 
   return (
     <AdminShell
@@ -107,25 +129,18 @@ export default async function SessionsPage() {
           title="매월 쪽지상담"
           description="“월 쪽지 상담” · 학교 7 + 가족 3"
           activeChip={
-            activeMonthly ? `${activeMonthly.monthLabel} 열림` : null
+            openMonthly.length > 0
+              ? `${openMonthly.map((s) => monthName(s.monthLabel)).join(" · ")} 열림`
+              : null
           }
-          openedAt={activeMonthly ? formatDate(activeMonthly.openedAt) : null}
+          openedAt={null}
           editHref="/admin/sessions/template/monthly"
           actionForm={
-            activeMonthly ? (
-              <form action={closeSession}>
-                <input type="hidden" name="sessionId" value={activeMonthly.id} />
-                <Button variant="outline" type="submit" className="w-full bg-white/70">
-                  이번 달 세션 닫기
-                </Button>
-              </form>
-            ) : (
-              <form action={openMonthlySession}>
-                <Button type="submit" className="w-full">
-                  {monthLabel} 세션 열기
-                </Button>
-              </form>
-            )
+            <MonthlyOpener
+              options={monthOptions}
+              openAction={openMonthlySession}
+              closeAction={closeSession}
+            />
           }
         />
       </section>
@@ -208,6 +223,31 @@ export default async function SessionsPage() {
                           <Button variant="ghost" size="sm" type="submit">
                             다시 열기
                           </Button>
+                        </form>
+                      )}
+                      {stats.submitted + stats.draft > 0 ? (
+                        // 응답이 있으면 기록 보호 — 먼저 "응답 삭제"를 거쳐야 지울 수 있다
+                        <span
+                          title="응답이 있어서 지울 수 없어요. 먼저 '응답 삭제'를 해주세요."
+                          className="w-8 h-8 grid place-items-center rounded-full text-ink/15 cursor-not-allowed select-none"
+                        >
+                          ✕
+                        </span>
+                      ) : (
+                        <form action={deleteSession}>
+                          <input type="hidden" name="sessionId" value={s.id} />
+                          <button
+                            type="submit"
+                            aria-label={`${
+                              s.type === "initial"
+                                ? "학기초 자기소개"
+                                : `${s.monthLabel} 쪽지상담`
+                            } 기록 지우기`}
+                            title="응답이 없는 기록이라 바로 지워져요"
+                            className="w-8 h-8 grid place-items-center rounded-full text-ink-faint transition-colors hover:text-coral hover:bg-coral/10 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                          >
+                            ✕
+                          </button>
                         </form>
                       )}
                     </div>

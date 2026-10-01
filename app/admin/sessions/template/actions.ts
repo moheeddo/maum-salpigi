@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/client";
 import { getAdminSession } from "@/lib/auth/session";
 import type {
@@ -10,6 +10,7 @@ import type {
   InitialQuestions,
   MonthlyQuestions,
 } from "@/lib/sessions/template";
+import { FRIENDS_MAX } from "@/lib/sessions/template";
 
 async function requireAdmin() {
   const s = await getAdminSession();
@@ -19,6 +20,10 @@ async function requireAdmin() {
 
 function normalizeQuestion(q: Partial<Question>, idx: number): Question {
   const text = String(q.question ?? "").trim();
+  if (q.type === "friends") {
+    const max = Math.min(Math.max(Number(q.max) || FRIENDS_MAX, 1), 5);
+    return { number: idx + 1, question: text, type: "friends", max };
+  }
   const isRating = text.includes("☆") || q.type === "rating";
   const base: Question = {
     number: idx + 1,
@@ -96,19 +101,44 @@ export async function saveTemplate(formData: FormData) {
     .select()
     .from(schema.surveyTemplates)
     .where(eq(schema.surveyTemplates.type, type))
+    .orderBy(desc(schema.surveyTemplates.createdAt))
     .limit(1);
 
-  if (existing) {
+  // 응답이 달린 양식은 덮어쓰지 않는다 — 문항 번호가 바뀌면 지난 응답의 질문-답 짝이 어긋나기 때문.
+  // 새 버전을 만들고, 아직 응답이 없는 세션만 새 버전으로 옮긴다. 응답 있는 세션은 옛 양식 그대로.
+  const [used] = existing
+    ? await db
+        .select({ id: schema.responses.id })
+        .from(schema.responses)
+        .innerJoin(
+          schema.sessions,
+          eq(schema.responses.sessionId, schema.sessions.id),
+        )
+        .where(eq(schema.sessions.templateId, existing.id))
+        .limit(1)
+    : [];
+
+  if (existing && !used) {
     await db
       .update(schema.surveyTemplates)
       .set({ title, questions: questionsField })
       .where(eq(schema.surveyTemplates.id, existing.id));
   } else {
-    await db.insert(schema.surveyTemplates).values({
-      type,
-      title,
-      questions: questionsField,
-    });
+    const [created] = await db
+      .insert(schema.surveyTemplates)
+      .values({ type, title, questions: questionsField })
+      .returning({ id: schema.surveyTemplates.id });
+    if (existing) {
+      await db
+        .update(schema.sessions)
+        .set({ templateId: created.id })
+        .where(
+          sql`${schema.sessions.templateId} = ${existing.id} and not exists (
+            select 1 from ${schema.responses}
+            where ${schema.responses.sessionId} = ${schema.sessions.id}
+          )`,
+        );
+    }
   }
 
   revalidatePath("/admin/sessions");

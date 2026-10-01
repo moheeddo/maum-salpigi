@@ -1,15 +1,21 @@
 import { generateStructured } from "./upstage";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, lt, ne } from "drizzle-orm";
 import { db, schema } from "@/lib/db/client";
 import type {
   AnswerMap,
   InitialQuestions,
   MonthlyQuestions,
 } from "@/lib/sessions/template";
+import { flattenQuestions, parseFriends } from "@/lib/sessions/template";
 import { AnalysisSchema } from "./schemas";
 import { SYSTEM_PROMPT, buildUserPrompt } from "./prompts";
 import { serializeAnswers, pseudonymOf } from "./serialize";
-import { buildNameMap, redactText, resolveFriendName } from "./redact";
+import {
+  buildNameMap,
+  canonicalClassmateName,
+  redactText,
+  resolveFriendName,
+} from "./redact";
 import { decryptAnswers, encryptName } from "@/lib/crypto/pii";
 import { decrypt } from "@/lib/crypto/encryption";
 
@@ -64,10 +70,22 @@ export async function analyzeResponse(responseId: string): Promise<void> {
   const nameMap = buildNameMap(classmates);
 
   // 응답 답변은 DB에 암호화돼 있으므로 복호화 후 직렬화 → 학급 이름 토큰 치환
+  const templateQuestions = row.template.questions as
+    | InitialQuestions
+    | MonthlyQuestions;
   const plaintextAnswers = decryptAnswers(row.response.answers as AnswerMap);
+  // 친구 문항의 이름 칸은 명부 실명으로 맞춘다("민수" → "김민수") — 그래야 아래에서 토큰으로 바뀐다
+  for (const { key, question } of flattenQuestions(row.session.type, templateQuestions)) {
+    if (question.type !== "friends") continue;
+    const entries = parseFriends(plaintextAnswers[key]);
+    if (entries.length === 0) continue;
+    plaintextAnswers[key] = JSON.stringify(
+      entries.map((e) => ({ ...e, name: canonicalClassmateName(e.name, classmates) })),
+    );
+  }
   const rawQA = serializeAnswers(
     row.session.type,
-    row.template.questions as InitialQuestions | MonthlyQuestions,
+    templateQuestions,
     plaintextAnswers,
   );
   const questionsAndAnswers = redactText(rawQA, nameMap);
@@ -101,7 +119,7 @@ export async function analyzeResponse(responseId: string): Promise<void> {
       .limit(1);
     if (initial) initialContext = initial.analysis.summary;
 
-    // 직전 월별 분석 최대 2개
+    // 직전 월별 분석 최대 2개 — 이 달보다 앞선 달만 (지난 달을 나중에 받아도 순서가 맞게)
     const prev = await db
       .select({
         analysis: schema.analyses,
@@ -121,9 +139,12 @@ export async function analyzeResponse(responseId: string): Promise<void> {
           eq(schema.responses.studentId, row.student.id),
           eq(schema.sessions.type, "monthly"),
           ne(schema.responses.id, row.response.id),
+          row.session.monthLabel
+            ? lt(schema.sessions.monthLabel, row.session.monthLabel)
+            : undefined,
         ),
       )
-      .orderBy(desc(schema.responses.submittedAt))
+      .orderBy(desc(schema.sessions.monthLabel), desc(schema.responses.submittedAt))
       .limit(2);
 
     if (prev.length > 0) {

@@ -2,7 +2,7 @@
  * 1단계 인코더/디코더 — AI 호출 전 학급 명부 실명을 토큰으로 치환하고,
  * AI 응답의 토큰을 다시 실명/학생 ID로 복원한다.
  *
- * 핵심: AI 모델 제공사(Anthropic via Vercel AI Gateway) 로그/캐시/모니터링에는
+ * 핵심: AI 모델 제공사(Upstage) 로그/캐시/모니터링에는
  * 학급 명부의 실명이 단 1바이트도 남지 않도록 한다.
  */
 
@@ -70,4 +70,28 @@ export function resolveFriendName(
     }
   }
   return { name: trimmed, classmate: null };
+}
+
+/**
+ * 친구 문항의 "이름" 칸 값을 학급 명부 실명으로 맞춘다 (칸 전체가 이름일 때만 — 본문엔 쓰지 않음).
+ * - 공백 무시 후 실명과 같으면 그 실명
+ * - 성을 뺀 이름("민수")이 반에서 딱 한 명과 맞으면 그 학생 실명("김민수")
+ * - 그 외(동명이인·학급 외 친구·오타)는 원문 그대로
+ * 그래야 redactText가 토큰으로 바꿔 실명이 AI로 나가지 않고, 교우관계도 학생에 연결된다.
+ */
+export function canonicalClassmateName(
+  raw: string,
+  classmates: ClassmateMini[],
+): string {
+  const squash = (x: string) => x.replace(/\s+/g, "");
+  const v = squash(raw);
+  if (!v) return raw;
+  const named = classmates.filter((c) => squash(c.name));
+  const exact = named.find((c) => squash(c.name) === v);
+  if (exact) return exact.name.trim();
+  const byGiven = named.filter((c) => {
+    const n = squash(c.name);
+    return n.length >= 3 && n.slice(1) === v;
+  });
+  return byGiven.length === 1 ? byGiven[0].name.trim() : raw;
 }

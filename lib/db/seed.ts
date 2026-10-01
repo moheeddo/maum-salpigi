@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { db, schema } from "./client";
-import { eq } from "drizzle-orm";
 
 type RawQuestion = {
   number: number;
@@ -51,38 +50,28 @@ async function main() {
     questions: s.questions.map(enrichRating),
   }));
 
-  // upsert by type — 1회성 시드. 같은 type이 있으면 questions만 갱신.
-  await db
-    .insert(schema.surveyTemplates)
-    .values({
+  // type별로 양식이 하나도 없을 때만 넣는다. 양식은 버전이 쌓이고(지난 세션이 옛 버전을 참조)
+  // 선생님이 편집한 최신본이 있으므로 시드가 지우거나 덮어쓰지 않는다.
+  const existingTypes = new Set(
+    (await db.select({ type: schema.surveyTemplates.type }).from(schema.surveyTemplates)).map(
+      (r) => r.type,
+    ),
+  );
+
+  if (!existingTypes.has("initial")) {
+    await db.insert(schema.surveyTemplates).values({
       type: "initial",
       title: initialRaw.title,
       questions: { grade: initialRaw.grade, questions: initialQuestions },
-    })
-    .onConflictDoNothing();
+    });
+  }
 
-  await db
-    .insert(schema.surveyTemplates)
-    .values({
+  if (!existingTypes.has("monthly")) {
+    await db.insert(schema.surveyTemplates).values({
       type: "monthly",
       title: monthlyRaw.title,
       questions: { subtitle: monthlyRaw.subtitle, sections: monthlySections },
-    })
-    .onConflictDoNothing();
-
-  // type별 1건만 유지하기 위해 중복 정리 (개발 편의)
-  const all = await db.select().from(schema.surveyTemplates);
-  const seen = new Set<string>();
-  for (const row of all.sort(
-    (a, b) => +a.createdAt - +b.createdAt,
-  )) {
-    if (seen.has(row.type)) {
-      await db
-        .delete(schema.surveyTemplates)
-        .where(eq(schema.surveyTemplates.id, row.id));
-    } else {
-      seen.add(row.type);
-    }
+    });
   }
 
   console.log("✓ Seed complete");

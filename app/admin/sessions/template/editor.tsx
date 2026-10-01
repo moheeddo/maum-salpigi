@@ -6,8 +6,10 @@ import type {
   InitialQuestions,
   MonthlyQuestions,
   Question,
+  QuestionType,
   Section,
 } from "@/lib/sessions/template";
+import { FRIENDS_MAX } from "@/lib/sessions/template";
 import { GlassCard } from "@/components/glass-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -414,8 +416,20 @@ function QuestionRow({
   onMove: (dir: "up" | "down") => void;
   onRemove: () => void;
 }) {
-  const isRating =
-    question.type === "rating" || question.question.includes("☆") || question.question.includes("⭐");
+  const kind: QuestionType =
+    question.type === "friends"
+      ? "friends"
+      : question.type === "rating" ||
+          question.question.includes("☆") ||
+          question.question.includes("⭐")
+        ? "rating"
+        : "text";
+
+  const setKind = (next: QuestionType) => {
+    if (next === "rating") onChange({ type: "rating", max: 5 });
+    else if (next === "friends") onChange({ type: "friends", max: FRIENDS_MAX });
+    else onChange({ type: "text", max: undefined });
+  };
 
   return (
     <li className="rounded-2xl border border-ink/8 bg-white/55 p-3">
@@ -431,24 +445,38 @@ function QuestionRow({
             rows={2}
             className="bg-white/80 text-sm resize-none"
           />
-          <div className="flex items-center gap-3 text-xs text-ink-soft">
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isRating}
-                onChange={(e) => {
-                  if (e.target.checked) {
-                    onChange({ type: "rating", max: question.max ?? 5 });
-                  } else {
-                    onChange({ type: "text", max: undefined });
-                  }
-                }}
-                className="accent-amber"
-              />
-              별점형 (1~5)
-            </label>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-soft">
+            <div
+              role="radiogroup"
+              aria-label="응답 방식"
+              className="inline-flex rounded-xl bg-haze p-0.5"
+            >
+              {KIND_OPTIONS.map((o) => {
+                const active = kind === o.value;
+                return (
+                  <button
+                    key={o.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setKind(o.value)}
+                    className={`h-7 rounded-[10px] px-2.5 transition-all ${
+                      active
+                        ? "bg-white text-ink shadow-sm"
+                        : "text-ink-faint hover:text-ink"
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                );
+              })}
+            </div>
             <span className="text-ink-faint">
-              {isRating ? "학생은 별 1~5개로 응답" : "학생은 자유롭게 글로 응답"}
+              {kind === "rating"
+                ? "학생은 별 1~5개로 응답"
+                : kind === "friends"
+                  ? `학생은 이름·이유를 짝지어 최대 ${FRIENDS_MAX}명까지 · 따로 묻던 '이유' 문항은 지워도 돼요`
+                  : "학생은 자유롭게 글로 응답"}
             </span>
           </div>
         </div>
@@ -490,6 +518,12 @@ function QuestionRow({
     </li>
   );
 }
+
+const KIND_OPTIONS: { value: QuestionType; label: string }[] = [
+  { value: "text", label: "글" },
+  { value: "rating", label: "별점 1~5" },
+  { value: "friends", label: "친구 이름+이유" },
+];
 
 // ─────────────── util ───────────────
 
