@@ -1,6 +1,7 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db/client";
 import { decryptName, decryptStudents } from "@/lib/crypto/pii";
+import { matchClassmate } from "@/lib/ai/redact";
 
 export type GraphNode = {
   id: string;
@@ -20,6 +21,17 @@ export type GraphEdge = {
   sentiment: "close" | "uncomfortable";
   /** 이 관계가 나온 달들 (오름차순). 달별 보기면 1개, 종합이면 여러 개일 수 있다 */
   months: string[];
+  /** 이름을 추정해 이은 관계면 학생이 적은 글자들 ("정민이", "청정우") */
+  writtenAs: string[];
+};
+
+/** 성 생략·오타를 우리 반 학생으로 추정해 이은 이름 */
+export type NameGuess = {
+  written: string;
+  toId: string;
+  classNumber: number;
+  name: string;
+  how: "given" | "typo";
 };
 
 export type GraphData = {
@@ -31,6 +43,7 @@ export type GraphData = {
   /** 그래프에 들어간 달 수 (종합일 때 의미 있음) */
   monthCount: number;
   externalNames: { name: string; sentiment: "close" | "uncomfortable" }[];
+  guesses: NameGuess[];
 };
 
 /**
@@ -64,7 +77,30 @@ export async function getRelationshipGraph(
       )
   ).filter((r) => studentIdSet.has(r.fromStudentId));
 
-  const internalRels = allRels.filter((r) => r.toStudentId !== null);
+  // 받는 학생 정하기 — 저장된 연결이 없으면 학생이 적은 이름으로 추정한다(성 생략·한 글자 오타).
+  // 추정은 화면에서만 한다(DB는 그대로) — 규칙을 고치면 지난 응답에도 바로 반영되고, 되돌리기도 쉽다.
+  // 이미 연결돼 저장된 관계도, 학생이 적은 글자가 성 생략·오타로 같은 학생을 가리키면 '추정'으로 표시한다.
+  const studentById = new Map(students.map((s) => [s.id, s]));
+  const guessMap = new Map<string, NameGuess>();
+  const resolvedRels = allRels.map((r) => {
+    const written = decryptName(r.toName).trim();
+    const m = matchClassmate(written, students, r.fromStudentId);
+    const toId = r.toStudentId ?? m?.classmate.id ?? null;
+    const how = m && m.classmate.id === toId && m.how !== "exact" ? m.how : null;
+    const to = toId ? studentById.get(toId) : undefined;
+    if (how && to && toId !== r.fromStudentId) {
+      guessMap.set(`${written}|${toId}`, {
+        written,
+        toId: to.id,
+        classNumber: to.classNumber,
+        name: to.name,
+        how,
+      });
+    }
+    return { ...r, toStudentId: toId, written, guessed: how !== null };
+  });
+
+  const internalRels = resolvedRels.filter((r) => r.toStudentId !== null);
 
   // 노드 위치 계산 — 원형 배치
   const N = students.length;
@@ -97,8 +133,9 @@ export async function getRelationshipGraph(
     const key = `${r.fromStudentId}|${r.toStudentId}|${r.sentiment}`;
     const edge =
       edgeMap.get(key) ??
-      ({ from: r.fromStudentId, to: r.toStudentId, sentiment: r.sentiment, months: [] } as GraphEdge);
+      ({ from: r.fromStudentId, to: r.toStudentId, sentiment: r.sentiment, months: [], writtenAs: [] } as GraphEdge);
     if (!edge.months.includes(r.monthLabel)) edge.months.push(r.monthLabel);
+    if (r.guessed && !edge.writtenAs.includes(r.written)) edge.writtenAs.push(r.written);
     edgeMap.set(key, edge);
   }
   const edges = Array.from(edgeMap.values());
@@ -122,13 +159,12 @@ export async function getRelationshipGraph(
     .filter((n) => n.closeIn === 0 && n.closeOut === 0)
     .map((n) => n.id);
 
-  // 학급 외 친구 (응답에 언급됐지만 매칭 안 된)
+  // 학급 외 친구 (응답에 언급됐지만 우리 반 누구와도 맞지 않은)
   const externalCounts = new Map<string, "close" | "uncomfortable">();
-  for (const r of allRels) {
+  for (const r of resolvedRels) {
     if (r.toStudentId !== null) continue;
-    const plainName = decryptName(r.toName);
-    if (!externalCounts.has(plainName)) {
-      externalCounts.set(plainName, r.sentiment);
+    if (!externalCounts.has(r.written)) {
+      externalCounts.set(r.written, r.sentiment);
     }
   }
   const externalNames = Array.from(externalCounts.entries()).map(
@@ -142,6 +178,7 @@ export async function getRelationshipGraph(
     monthLabel: monthLabel ?? null,
     monthCount: new Set(allRels.map((r) => r.monthLabel)).size,
     externalNames,
+    guesses: Array.from(guessMap.values()).sort((a, b) => a.classNumber - b.classNumber),
   };
 }
 

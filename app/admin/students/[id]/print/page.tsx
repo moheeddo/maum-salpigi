@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { getAdminSession } from "@/lib/auth/session";
-import { getClassSingleton } from "@/lib/auth/class";
+import { getClassRoster, getClassSingleton } from "@/lib/auth/class";
 import { db, schema } from "@/lib/db/client";
 import type { SelScores } from "@/lib/ai/schemas";
 import { SelRadar } from "@/components/sel-radar";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { PrintTrigger } from "./print-trigger";
 import { decryptName } from "@/lib/crypto/pii";
 import { decrypt } from "@/lib/crypto/encryption";
+import { restoreNames, type ClassmateMini } from "@/lib/ai/redact";
 
 function formatKST(d: Date | string | null | undefined) {
   if (!d) return "—";
@@ -68,6 +69,22 @@ export default async function StudentPrintPage({
 
   const studentName = decryptName(student.name);
 
+  // AI 글 속 토큰을 이름으로. 학부모용(share)에서는 다른 아이 이름을 "친구 A·B…"로 가린다.
+  const roster = await getClassRoster(klass.id);
+  const shareLabels = new Map<string, string>();
+  const shareLabel = (c: ClassmateMini) => {
+    if (c.id === student.id) return c.name;
+    let label = shareLabels.get(c.id);
+    if (!label) {
+      const i = shareLabels.size;
+      label = i < 11 ? `친구 ${"ABCDEFGHIJK"[i]}` : "같은 반 친구";
+      shareLabels.set(c.id, label);
+    }
+    return label;
+  };
+  const named = (text: string) =>
+    restoreNames(text, roster, mode === "share" ? shareLabel : undefined);
+
   const notesRaw =
     mode === "full"
       ? await db
@@ -87,7 +104,7 @@ export default async function StudentPrintPage({
             href={`/admin/students/${student.id}`}
             className="text-xs uppercase tracking-[0.18em] text-ink-faint hover:text-ink"
           >
-            ← 카르테로 돌아가기
+            ← 상담 기록으로 돌아가기
           </Link>
           <h1 className="font-display text-2xl text-ink mt-2">PDF 미리보기</h1>
           <p className="text-sm text-ink-soft mt-1">
@@ -118,7 +135,7 @@ export default async function StudentPrintPage({
         {/* 표지 */}
         <header className="border-b border-ink/20 pb-5 print-keep">
           <p className="text-[11px] uppercase tracking-[0.22em] text-ink-faint">
-            마음 살피기 · 학생 카르테
+            마음 살피기 · 학생 상담 기록
           </p>
           <h1 className="font-display text-3xl text-ink mt-2">{studentName}</h1>
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-soft mt-2 tabular">
@@ -186,7 +203,7 @@ export default async function StudentPrintPage({
               {a && (
                 <>
                   <p className="text-sm text-ink leading-relaxed whitespace-pre-wrap">
-                    {a.summary}
+                    {named(a.summary)}
                   </p>
 
                   {(a.keywords as string[]).length > 0 && (
@@ -196,7 +213,7 @@ export default async function StudentPrintPage({
                         <span key={k}>
                           {i > 0 && " · "}
                           <span className="text-amber">#</span>
-                          {k}
+                          {named(k)}
                         </span>
                       ))}
                     </p>
@@ -207,7 +224,7 @@ export default async function StudentPrintPage({
                       <p className="text-ink-faint mb-1">관찰 권고 사유</p>
                       <ul className="space-y-0.5 text-ink-soft">
                         {(a.riskReasons as string[]).map((rr, i) => (
-                          <li key={i}>· {rr}</li>
+                          <li key={i}>· {named(rr)}</li>
                         ))}
                       </ul>
                     </div>
@@ -215,7 +232,7 @@ export default async function StudentPrintPage({
 
                   {mode === "full" && a.coachingSuggestion && (
                     <blockquote className="font-display text-[14px] text-ink leading-relaxed border-l-2 border-amber pl-3 italic whitespace-pre-wrap">
-                      {a.coachingSuggestion}
+                      {named(a.coachingSuggestion)}
                     </blockquote>
                   )}
                 </>

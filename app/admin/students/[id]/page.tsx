@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { getAdminSession } from "@/lib/auth/session";
-import { getClassSingleton } from "@/lib/auth/class";
+import { getClassRoster, getClassSingleton } from "@/lib/auth/class";
 import { db, schema } from "@/lib/db/client";
 import type {
   AnswerMap,
@@ -22,6 +22,7 @@ import { ConfirmForm } from "@/components/confirm-form";
 import { getRecentSessions } from "@/lib/sessions/manage";
 import { decryptAnswers, decryptName } from "@/lib/crypto/pii";
 import { decrypt } from "@/lib/crypto/encryption";
+import { restoreNames } from "@/lib/ai/redact";
 
 function formatKST(d: Date | string | null | undefined) {
   if (!d) return "—";
@@ -65,6 +66,9 @@ export default async function StudentDetailPage({
   if (!student) redirect("/admin/students");
 
   const studentName = decryptName(student.name);
+  // AI 글 속 "친구-N번"·"학생-N번-xxxxxx"를 이름으로 (AI에는 토큰만 나가고, 이름은 이 화면에서만)
+  const roster = await getClassRoster(klass.id);
+  const named = (text: string) => restoreNames(text, roster);
 
   const responses = await db
     .select({
@@ -107,7 +111,7 @@ export default async function StudentDetailPage({
     <AdminShell
       crumbs={[
         { href: "/admin/dashboard", label: "대시보드" },
-        { href: "/admin/students", label: "학생 카르테" },
+        { href: "/admin/students", label: "학생 상담 기록" },
         { label: studentName },
       ]}
       title={studentName}
@@ -168,8 +172,8 @@ export default async function StudentDetailPage({
 
       <section>
         <SectionHeader
-          label="시간순 카르테"
-          description="학기초부터 매월 응답·분석을 한눈에"
+          label="상담 기록"
+          description="학기초 자기소개부터 매월 쪽지 상담까지, 응답과 AI 분석을 최근 순으로"
         />
 
         {responses.length === 0 ? (
@@ -252,7 +256,7 @@ export default async function StudentDetailPage({
                               AI 요약
                             </p>
                             <p className="text-[15px] text-ink leading-relaxed whitespace-pre-wrap">
-                              {a.summary}
+                              {named(a.summary)}
                             </p>
                           </div>
 
@@ -268,7 +272,7 @@ export default async function StudentDetailPage({
                                     className="px-2.5 py-1 rounded-full text-xs glass-quiet text-ink-soft"
                                   >
                                     <span className="text-amber">#</span>
-                                    {k}
+                                    {named(k)}
                                   </span>
                                 ))}
                               </div>
@@ -284,7 +288,7 @@ export default async function StudentDetailPage({
                                 {(a.riskReasons as string[]).map((rr, i) => (
                                   <li key={i} className="flex gap-2">
                                     <span className="text-coral mt-0.5">·</span>
-                                    <span className="leading-relaxed">{rr}</span>
+                                    <span className="leading-relaxed">{named(rr)}</span>
                                   </li>
                                 ))}
                               </ul>
@@ -296,7 +300,7 @@ export default async function StudentDetailPage({
                               대화 제안 (NVC 어조)
                             </p>
                             <blockquote className="font-display text-[15px] text-ink leading-relaxed border-l-2 border-amber pl-4 italic whitespace-pre-wrap">
-                              {a.coachingSuggestion}
+                              {named(a.coachingSuggestion)}
                             </blockquote>
                           </div>
 
@@ -306,7 +310,7 @@ export default async function StudentDetailPage({
                                 변화 추이
                               </p>
                               <p className="text-sm text-ink leading-relaxed">
-                                {cf.notes}
+                                {named(cf.notes)}
                               </p>
                             </div>
                           )}

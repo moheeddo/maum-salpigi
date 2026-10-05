@@ -60,9 +60,9 @@ export default async function StudentsListPage() {
     <AdminShell
       crumbs={[
         { href: "/admin/dashboard", label: "대시보드" },
-        { label: "학생 카르테" },
+        { label: "학생 상담 기록" },
       ]}
-      title="학생 카르테"
+      title="학생 상담 기록"
       subtitle={`${klass.name} · ${students.length}명`}
     >
       {students.length === 0 ? (

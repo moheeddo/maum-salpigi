@@ -59,7 +59,7 @@ export default async function TeacherResponseEntryPage({
     <AdminShell
       crumbs={[
         { href: "/admin/dashboard", label: "대시보드" },
-        { href: "/admin/students", label: "학생 카르테" },
+        { href: "/admin/students", label: "학생 상담 기록" },
         { href: `/admin/students/${student.id}`, label: studentName },
         { label: existing ? "응답 수정" : "대신 입력" },
       ]}

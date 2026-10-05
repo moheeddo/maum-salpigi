@@ -24,7 +24,8 @@ const UNCOMF_COLOR = "oklch(0.65 0.16 25)"; // 빨강 = 불편함
  * - 좋아함 = 파란 실선 화살표, 불편함 = 빨간 점선 화살표 (방향: 누가 → 누구를)
  * - 노드 색은 "받은" 표 기준: 불편함 받음 = 빨강(우선), 좋아함 받음 = 파랑, 받은 표 없음 = 흰색/회색
  * - 3명 이상에게 좋아함 받은 학생(인기) / 불편함 받은 학생(관심 필요)을 노드 강조 + 하단 목록으로 표시
- * - 노드 호버 시 해당 학생의 관계만 강조, 클릭 → 학생 카르테로 이동
+ * - 노드 호버 시 해당 학생의 관계만 강조, 클릭 → 학생 상담 기록으로 이동
+ * - 성 생략·오타로 추정해 이은 이름은 별도 목록으로 (선생님이 확인할 수 있게)
  */
 export function RelationshipGraph({ data }: Props) {
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -224,7 +225,9 @@ export function RelationshipGraph({ data }: Props) {
                 <title>
                   {`${from.classNumber}번 ${from.name} → ${to.classNumber}번 ${to.name} · ${
                     isClose ? "좋아함" : "불편함"
-                  } · ${e.months.map(monthName).join(", ")}`}
+                  } · ${e.months.map(monthName).join(", ")}${
+                    e.writtenAs.length > 0 ? ` · '${e.writtenAs.join("', '")}'(이)라고 적음 — 추정` : ""
+                  }`}
                 </title>
               </path>
             );
@@ -459,11 +462,38 @@ export function RelationshipGraph({ data }: Props) {
           </div>
         )}
 
+        {data.guesses.length > 0 && (
+          <div className="glass-quiet rounded-xl p-4 space-y-2">
+            <p className="font-display text-base text-ink">
+              이름을 추정해 이었어요 ({data.guesses.length})
+            </p>
+            <p className="text-xs text-ink-faint leading-relaxed">
+              성을 빼거나 한 글자 틀리게 적은 이름을 우리 반 친구로 보고 그래프에 넣었어요.
+              틀렸다면 그 학생 응답에서 이름을 고친 뒤 다시 분석해 주세요.
+            </p>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {data.guesses.map((g) => (
+                <Link key={`${g.written}|${g.toId}`} href={`/admin/students/${g.toId}`}>
+                  <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-white/60 hover:bg-white/90 transition-colors text-ink-soft">
+                    <span className="text-ink-faint">{g.written}</span>
+                    <span className="text-ink-faint">→</span>
+                    <span className="tabular text-ink-faint">{g.classNumber}</span>
+                    <span className="text-ink">{g.name}</span>
+                    <span className="text-[10px] text-ink-faint">
+                      {g.how === "typo" ? "오타 추정" : "성 생략"}
+                    </span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
         {data.externalNames.length > 0 && (
           <div className="glass-quiet rounded-xl p-4 space-y-2">
             <p className="font-display text-base text-ink">학급 외 친구 언급</p>
             <p className="text-xs text-ink-faint leading-relaxed">
-              우리 반 명단에 없는 이름. 다른 반·학년·학교 친구.
+              우리 반 명단의 누구와도 맞지 않는 이름. 다른 반·학년·학교 친구.
             </p>
             <div className="flex flex-wrap gap-1.5 pt-1">
               {data.externalNames.map((e, i) => (

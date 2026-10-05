@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/client";
 import { decryptName } from "@/lib/crypto/pii";
+import { restoreNames } from "@/lib/ai/redact";
 
 const RISK_WEIGHT = { low: 0, medium: 5, high: 10 } as const;
 
@@ -61,6 +62,16 @@ export async function getPrioritizedStudents(
 
   const latestPerStudent = rows.filter((r) => r.rn === 1 && r.analysisId);
 
+  // AI 글 속 "친구-N번" 토큰을 이름으로 — 명부는 위 조회에 이미 있다
+  const roster = Array.from(
+    new Map(
+      rows.map((r) => [
+        r.studentId,
+        { id: r.studentId, classNumber: r.classNumber, name: decryptName(r.studentName) },
+      ]),
+    ).values(),
+  );
+
   const scored: PriorityRow[] = latestPerStudent.map((r) => {
     const risk = (r.riskLevel ?? "low") as keyof typeof RISK_WEIGHT;
     const changeRaw = r.changeFromLast as
@@ -79,8 +90,8 @@ export async function getPrioritizedStudents(
       studentName: decryptName(r.studentName),
       classNumber: r.classNumber,
       riskLevel: risk,
-      summary: r.summary ?? "",
-      riskReasons: (r.riskReasons as string[] | null) ?? [],
+      summary: restoreNames(r.summary ?? "", roster),
+      riskReasons: ((r.riskReasons as string[] | null) ?? []).map((t) => restoreNames(t, roster)),
       changeDirection: changeRaw?.direction,
       monthLabel: r.monthLabel ?? null,
       responseId: r.responseId ?? "",

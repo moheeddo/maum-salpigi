@@ -61,7 +61,7 @@ export default async function InsightsPage({
     >
       <section>
         <SectionHeader
-          label="교우관계 네트워크"
+          label="교우관계도"
           description={
             targetMonth
               ? `${viewLabel} 응답에서 언급된 친한·불편한 관계`

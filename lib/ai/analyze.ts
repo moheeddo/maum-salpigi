@@ -12,7 +12,7 @@ import { SYSTEM_PROMPT, buildUserPrompt } from "./prompts";
 import { serializeAnswers, pseudonymOf } from "./serialize";
 import {
   buildNameMap,
-  canonicalClassmateName,
+  matchClassmate,
   redactText,
   resolveFriendName,
 } from "./redact";
@@ -74,15 +74,25 @@ export async function analyzeResponse(responseId: string): Promise<void> {
     | InitialQuestions
     | MonthlyQuestions;
   const plaintextAnswers = decryptAnswers(row.response.answers as AnswerMap);
-  // 친구 문항의 이름 칸은 명부 실명으로 맞춘다("민수" → "김민수") — 그래야 아래에서 토큰으로 바뀐다
+  // 친구 문항의 이름 칸은 명부 실명으로 맞춘다("민수"·"정민이"·"청정우" → 실명) — 그래야 아래에서 토큰으로 바뀐다.
+  // 성 생략·오타로 맞춘 것은 학생이 적은 글자를 기억해 교우관계에 남긴다 — 교우관계도에서 '추정'으로 보인다.
+  const guessedSpelling = new Map<string, string>(); // 학생 ID → 학생이 적은 글자
+  const exactIds = new Set<string>();
   for (const { key, question } of flattenQuestions(row.session.type, templateQuestions)) {
     if (question.type !== "friends") continue;
     const entries = parseFriends(plaintextAnswers[key]);
     if (entries.length === 0) continue;
     plaintextAnswers[key] = JSON.stringify(
-      entries.map((e) => ({ ...e, name: canonicalClassmateName(e.name, classmates) })),
+      entries.map((e) => {
+        const m = matchClassmate(e.name, classmates, row.student.id);
+        if (!m) return e;
+        if (m.how === "exact") exactIds.add(m.classmate.id);
+        else guessedSpelling.set(m.classmate.id, e.name.trim());
+        return { ...e, name: m.classmate.name.trim() };
+      }),
     );
   }
+  for (const id of exactIds) guessedSpelling.delete(id);
   const rawQA = serializeAnswers(
     row.session.type,
     templateQuestions,
@@ -216,12 +226,15 @@ export async function analyzeResponse(responseId: string): Promise<void> {
   if (object.namedFriends.length > 0 && row.session.monthLabel) {
     // AI는 학급 친구를 "친구-N번" 토큰으로 반환 → 디코더로 학급 학생 ID에 연결.
     // 학급 외 친구는 토큰이 아닌 실명 → toName 컬럼에 암호화 저장.
+    // 이름을 추정해 맞춘 친구는 toName에 학생이 적은 글자를 남긴다(실명과 다르면 화면이 '추정'으로 표시).
     await db.insert(schema.relationships).values(
       object.namedFriends.map((f) => {
         const resolved = resolveFriendName(f.name, nameMap);
+        const written =
+          (resolved.classmate && guessedSpelling.get(resolved.classmate.id)) ?? resolved.name;
         return {
           fromStudentId: row.student.id,
-          toName: encryptName(resolved.name),
+          toName: encryptName(written),
           toStudentId: resolved.classmate?.id ?? null,
           sentiment: f.sentiment,
           monthLabel: row.session.monthLabel!,

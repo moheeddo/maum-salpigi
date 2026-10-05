@@ -1,6 +1,8 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/client";
 import type { SelScores } from "@/lib/ai/schemas";
+import { restoreNames } from "@/lib/ai/redact";
+import { getClassRoster } from "@/lib/auth/class";
 
 const SEL_KEYS: (keyof SelScores)[] = [
   "selfAwareness",
@@ -97,11 +99,12 @@ export async function getKeywordTrend(
         .orderBy(desc(schema.responses.submittedAt))
         .limit(50));
 
+  const roster = await getClassRoster(classId);
   const counts = new Map<string, number>();
   for (const r of rows) {
     const kws = (r.keywords as string[] | null) ?? [];
     for (const k of kws) {
-      const key = k.trim();
+      const key = restoreNames(k.trim(), roster);
       if (!key) continue;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }

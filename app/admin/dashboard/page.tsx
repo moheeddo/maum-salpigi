@@ -226,8 +226,8 @@ export default async function DashboardPage() {
           />
           <NavCard
             href="/admin/students"
-            title="학생 카르테"
-            sub="응답·분석·코칭 노트"
+            title="학생 상담 기록"
+            sub="학생별 응답·AI 분석·메모"
             icon="📓"
           />
           <NavCard
